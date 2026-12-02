@@ -441,10 +441,54 @@ function calcularInformacoesEspacoLocais(todasSessoes, { microciclo, mes, dimens
  */
 function calcularDadosBarrasHorizontaisLocais(
   todasSessoes,
-  { microciclo, mes },
+  { macrociclo, mesociclo, microciclo, mes } = {},
   dadosApi = []
 ) {
+  if (Array.isArray(dadosApi) && dadosApi.length > 0) {
+    const itensApi = dadosApi
+      .map((item, idx) => {
+        if (!item || typeof item !== "object") return null;
+        const nomeBruto = String(
+          item.momento_jogo || item.nome || item.codigo || ""
+        ).trim();
+        const nome = MAPA_MOMENTOS_EXIBICAO[nomeBruto] || nomeBruto;
+        const minutos = Number(item.minutos ?? item.tempo ?? 0) || 0;
+        if (!nome || minutos <= 0) return null;
+        return {
+          id: item.id ?? item.codigo ?? `api-atv-${idx}`,
+          codigo: item.codigo || nome,
+          nome,
+          minutos,
+          execucoes: Number(item.execucoes) > 0 ? Number(item.execucoes) : 1,
+        };
+      })
+      .filter(Boolean);
+
+    if (itensApi.length > 0) {
+      const minutosTotaisApi = itensApi.reduce((acc, item) => acc + (item.minutos || 0), 0);
+      return {
+        total_momentos_distintos: itensApi.length,
+        minutos_totais_momentos: minutosTotaisApi,
+        itens: itensApi,
+        estado_vazio: false,
+        mensagem: null,
+      };
+    }
+  }
+
   let sessoesFiltradas = Array.isArray(todasSessoes) ? todasSessoes : [];
+
+  if (macrociclo) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.macrocicloId ?? s.macrociclo) === String(macrociclo)
+    );
+  }
+
+  if (mesociclo) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.mesocicloId ?? s.mesociclo) === String(mesociclo)
+    );
+  }
 
   if (microciclo) {
     sessoesFiltradas = sessoesFiltradas.filter(

@@ -66,8 +66,8 @@ export default function GraficoBarrasHorizontaisAtividades({
     return a.nome.localeCompare(b.nome, "pt-BR");
   });
 
-  // Limita até 12 atividades para visualização nítida no gráfico de barras
-  const itensExibidos = itensOrdenados.slice(0, 12);
+  // Exibe todas as classificações ordenadas
+  const itensExibidos = itensOrdenados;
 
   const totalMinutos = itensExibidos.reduce(
     (acc, item) => acc + (item.minutos || 0),
@@ -92,11 +92,14 @@ export default function GraficoBarrasHorizontaisAtividades({
   // Em % o eixo fecha na dezena seguinte (ex.: 58,8% → 60%) para ticks redondos
   const maxMinutos = exibirPercentual ? Math.ceil(maiorValor / 10) * 10 : maiorValor;
 
-  // Dimensões do gráfico SVG (mesma proporção e tamanho de GraficoBarrasAtividades: 460x270 e max-h-[280px])
+  // Dimensões do gráfico SVG (expande verticalmente se houver muitos itens)
   const svgWidth = 460;
-  const svgHeight = 270;
   const marginTop = 20;
   const marginBottom = 30;
+  const svgHeight = Math.max(
+    270,
+    itensExibidos.length * 26 + marginTop + marginBottom
+  );
   const marginLeft = 104; // Espaço para os rótulos das atividades no eixo Y
   const marginRight = 54; // Espaço para o tempo em minutos à direita das barras
 
@@ -180,12 +183,12 @@ export default function GraficoBarrasHorizontaisAtividades({
           <p className="mt-3 text-xs text-[#8A8D80]">{mensagemVazio}</p>
         </div>
       ) : (
-        <div className="relative flex w-full justify-center overflow-x-auto select-none">
+        <div className="relative max-h-[280px] w-full overflow-x-auto overflow-y-auto select-none">
           <svg
             width="100%"
-            height="100%"
+            height={svgHeight}
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="max-h-[280px] w-full"
+            className="w-full"
             preserveAspectRatio="xMidYMid meet"
             role="img"
             aria-label={titulo}
