@@ -180,7 +180,7 @@ export default function GraficoBarrasComportamentosTreino({
           <span className="font-mono text-xs font-medium text-[#10281E]">
             {exibirPercentual
               ? `100% = ${formatarMinutos(referenciaPercentual)}`
-              : `${formatarMinutos(totalMinutos)} totais`}
+              : `${formatarMinutos(referenciaPercentual)} totais`}
           </span>
         )}
       </div>

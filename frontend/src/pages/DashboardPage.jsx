@@ -13,7 +13,6 @@ import api from "../services/api.js";
 import {
   ESTADO_VAZIO_COMPORTAMENTOS,
   calcularDadosComportamentosLocais,
-  distribuirTempoClassificacoes,
 } from "../services/comportamentosTreinoService.js";
 
 const MAPA_MOMENTOS_EXIBICAO = {
@@ -532,10 +531,7 @@ function calcularDadosBarrasHorizontaisLocais(
         momentosUnicos.push(nomeMomento);
       }
 
-      for (const { item: nomeMomento, minutos: tempoMomento } of distribuirTempoClassificacoes(
-        tempo,
-        momentosUnicos
-      )) {
+      for (const nomeMomento of momentosUnicos) {
         if (!agrupadoPorMomento[nomeMomento]) {
           agrupadoPorMomento[nomeMomento] = {
             id: `momento-${nomeMomento.toLowerCase().replace(/\s+/g, "-")}`,
@@ -545,7 +541,7 @@ function calcularDadosBarrasHorizontaisLocais(
             execucoes: 0,
           };
         }
-        agrupadoPorMomento[nomeMomento].minutos += tempoMomento;
+        agrupadoPorMomento[nomeMomento].minutos += tempo;
         agrupadoPorMomento[nomeMomento].execucoes += 1;
       }
     }
@@ -706,9 +702,7 @@ function calcularDadosFasesJogoLocais(
 
       const fasesParaSomar = [
         ...fasesComTempoExplicito,
-        ...distribuirTempoClassificacoes(tempoAtividade, fasesSemTempoExplicito).map(
-          ({ item, minutos }) => ({ ...item, minutos })
-        ),
+        ...fasesSemTempoExplicito.map((item) => ({ ...item, minutos: tempoAtividade })),
       ];
 
       for (const { chaveFase, nomeFase, minutos: minutosFase } of fasesParaSomar) {

@@ -812,9 +812,9 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
         item_ssp["execucoes"] += 1
         item_ssp["chaves_atividades"].add(chave_atv)
 
-        # US36: Agrupamento por momentos de jogo distribuindo o tempo da atividade sem duplicação
+        # US36: Agrupamento por momentos de jogo (RN05: opcional; cada momento da lista recebe o tempo da atividade)
         momentos = _extrair_itens_unicos(atv.momentos_jogo)
-        for nome_momento, tempo_momento in distribuir_tempo_classificacoes(tempo, momentos):
+        for nome_momento in momentos:
             if nome_momento not in agrupado_momentos_jogo:
                 agrupado_momentos_jogo[nome_momento] = {
                     "id": f"momento-{nome_momento.lower().replace(' ', '-')}",
@@ -825,13 +825,13 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
                     "chaves_atividades": set(),
                 }
             item_mom = agrupado_momentos_jogo[nome_momento]
-            item_mom["minutos"] += tempo_momento
+            item_mom["minutos"] += tempo
             item_mom["execucoes"] += 1
             item_mom["chaves_atividades"].add(chave_atv)
 
-        # US37: Agrupamento por fases de jogo distribuindo o tempo da atividade sem duplicação
+        # US37: Agrupamento por fases de jogo (RN05: opcional; cada fase da lista recebe o tempo da atividade)
         fases = _extrair_itens_unicos(atv.fases_jogo)
-        for nome_fase, tempo_fase in distribuir_tempo_classificacoes(tempo, fases):
+        for nome_fase in fases:
             if nome_fase not in agrupado_fases_jogo:
                 agrupado_fases_jogo[nome_fase] = {
                     "id": f"fase-{nome_fase.lower().replace(' ', '-')}",
@@ -842,7 +842,7 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
                     "chaves_atividades": set(),
                 }
             item_fase = agrupado_fases_jogo[nome_fase]
-            item_fase["minutos"] += tempo_fase
+            item_fase["minutos"] += tempo
             item_fase["execucoes"] += 1
             item_fase["chaves_atividades"].add(chave_atv)
 
@@ -1053,18 +1053,13 @@ def calcular_informacoes_atributos_tecnicos_treino(atividades, atributo_tecnico=
         chave_ordem = (atividade.sessao_id, atividade.ordem)
         _registrar_maior_tempo(tempos_por_sessao_ordem, chave_ordem, atividade.tempo)
 
-        atributos_atividade = list(
-            _atributos_tecnicos_por_chave(atividade.atributos_tecnicos).items()
-        )
-        for (chave, nome), tempo_atributo in distribuir_tempo_classificacoes(
-            atividade.tempo, atributos_atividade
-        ):
+        for chave, nome in _atributos_tecnicos_por_chave(atividade.atributos_tecnicos).items():
             if chave_filtro and chave != chave_filtro:
                 continue
             item = agrupado.setdefault(
                 chave, {"id": chave, "nome": nome, "minutos": 0, "ocorrencias": 0}
             )
-            item["minutos"] += tempo_atributo
+            item["minutos"] += atividade.tempo
             item["ocorrencias"] += 1
 
     minutos_totais_liquidos = sum(tempos_por_sessao_ordem.values())
@@ -1789,21 +1784,13 @@ def calcular_informacoes_comportamentos_treino(
             chave = normalizar_nome_comportamento(texto)
             if not chave or chave in chaves_da_atividade:
                 continue
+            if chave_alvo and chave != chave_alvo:
+                continue
             chaves_da_atividade.add(chave)
             cid, nome_canonico = catalogo_mapa.get(chave, (None, texto))
             comportamentos_validos.append((chave, cid, nome_canonico))
 
-        comportamentos_distribuidos = distribuir_tempo_classificacoes(
-            atv.tempo, comportamentos_validos
-        )
-        if chave_alvo:
-            comportamentos_distribuidos = [
-                (comp, tempo_comp)
-                for comp, tempo_comp in comportamentos_distribuidos
-                if comp[0] == chave_alvo
-            ]
-
-        if not comportamentos_distribuidos:
+        if not comportamentos_validos:
             total_registros_sem_comportamento += 1
             continue
 
@@ -1817,7 +1804,7 @@ def calcular_informacoes_comportamentos_treino(
             tempos_globais_ordem[chave_ordem] = tempo
 
         chave_atv = identificador_atividade_distinta(atv)
-        for (chave, cid, nome_canonico), tempo_comp in comportamentos_distribuidos:
+        for chave, cid, nome_canonico in comportamentos_validos:
             if chave not in agrupado:
                 agrupado[chave] = {
                     "catalogo_id": cid,
@@ -1829,15 +1816,15 @@ def calcular_informacoes_comportamentos_treino(
                     "sessoes_ids": set(),
                 }
             dados_comp = agrupado[chave]
-            dados_comp["minutos_brutos"] += tempo_comp
+            dados_comp["minutos_brutos"] += tempo
             dados_comp["registros"] += 1
             dados_comp["chaves_atividades"].add(chave_atv)
             dados_comp["sessoes_ids"].add(atv.sessao_id)
             if (
                 chave_ordem not in dados_comp["tempos_ordem"]
-                or tempo_comp > dados_comp["tempos_ordem"][chave_ordem]
+                or tempo > dados_comp["tempos_ordem"][chave_ordem]
             ):
-                dados_comp["tempos_ordem"][chave_ordem] = tempo_comp
+                dados_comp["tempos_ordem"][chave_ordem] = tempo
 
     if not agrupado:
         return {
