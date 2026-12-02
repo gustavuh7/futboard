@@ -116,6 +116,13 @@ export function observarFimDaAutenticacao(ouvinte) {
 }
 
 export async function verificarAutenticacao() {
+  if (import.meta.env?.DEV) {
+    return {
+      id: 1,
+      nome_completo: "Dev Local",
+      email: "dev@futboard.local",
+    };
+  }
   if (!refresh) return null;
   if (!access) await renovar();
   if (!access || encerramento) return null;
