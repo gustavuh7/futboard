@@ -142,9 +142,7 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.AllowAny"
-        if DEBUG
-        else "apps.usuarios.permissions.IsAuthenticatedAndApproved",
+        "apps.usuarios.permissions.IsAuthenticatedAndApproved",
     ],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
