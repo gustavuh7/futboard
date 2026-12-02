@@ -109,18 +109,33 @@ const MESES = [
   { valor: "12", label: "Dezembro" },
 ];
 
-/**
- * Calcula os indicadores de treino dinamicamente aplicando as regras de negócio:
- * - RN03: Simultaneidade e contagem de tempo líquido.
- * - RN06: Variabilidade (%) = (Atividades distintas ÷ Total de execuções) × 100.
- * - RN07: Estabilidade em caso de ausência de dados no período filtrado.
- */
-function calcularIndicadoresLocais(todasSessoes, { microciclo, mes }) {
-  let sessoesFiltradas = todasSessoes;
+function filtrarSessoesLocais(
+  todasSessoes,
+  { macrociclo, mesociclo, microciclo, sessao, mes } = {}
+) {
+  let sessoesFiltradas = Array.isArray(todasSessoes) ? todasSessoes : [];
+
+  if (macrociclo) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.macrocicloId ?? s.macrociclo) === String(macrociclo)
+    );
+  }
+
+  if (mesociclo) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.mesocicloId ?? s.mesociclo) === String(mesociclo)
+    );
+  }
 
   if (microciclo) {
     sessoesFiltradas = sessoesFiltradas.filter(
       (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
+    );
+  }
+
+  if (sessao) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.id) === String(sessao)
     );
   }
 
@@ -137,6 +152,18 @@ function calcularIndicadoresLocais(todasSessoes, { microciclo, mes }) {
       return false;
     });
   }
+
+  return sessoesFiltradas;
+}
+
+/**
+ * Calcula os indicadores de treino dinamicamente aplicando as regras de negócio:
+ * - RN03: Simultaneidade e contagem de tempo líquido.
+ * - RN06: Variabilidade (%) = (Atividades distintas ÷ Total de execuções) × 100.
+ * - RN07: Estabilidade em caso de ausência de dados no período filtrado.
+ */
+function calcularIndicadoresLocais(todasSessoes, filtros = {}) {
+  const sessoesFiltradas = filtrarSessoesLocais(todasSessoes, filtros);
 
   const numeroSessoes = sessoesFiltradas.length;
   if (numeroSessoes === 0) {
@@ -199,28 +226,8 @@ function calcularIndicadoresLocais(todasSessoes, { microciclo, mes }) {
 /**
  * Consolida as informações de atividades do treino para os gráficos (US24 / RF24).
  */
-function calcularInformacoesAtividadesLocais(todasSessoes, { microciclo, mes }) {
-  let sessoesFiltradas = todasSessoes;
-
-  if (microciclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
-    );
-  }
-
-  if (mes) {
-    sessoesFiltradas = sessoesFiltradas.filter((s) => {
-      if (s.mes && String(s.mes) === String(mes)) return true;
-      if (s.data) {
-        const partes = String(s.data).split("-");
-        if (partes.length >= 2) {
-          const mesNum = parseInt(partes[1], 10);
-          return String(mesNum) === String(mes);
-        }
-      }
-      return false;
-    });
-  }
+function calcularInformacoesAtividadesLocais(todasSessoes, filtros = {}) {
+  const sessoesFiltradas = filtrarSessoesLocais(todasSessoes, filtros);
 
   if (sessoesFiltradas.length === 0) {
     return ESTADO_VAZIO_ATIVIDADES;
@@ -311,28 +318,8 @@ function classificarDimensaoEspaco(atv) {
  * Consolida as informações de espaço do treino para o gráfico de rosca (US35 / RF35).
  * Regras atendidas: RN01 (Área/jog), RN02 (Classificação), RN03 (Simultaneidade e tempo líquido), RN07 (Estabilidade vazia).
  */
-function calcularInformacoesEspacoLocais(todasSessoes, { microciclo, mes, dimensao_espaco }) {
-  let sessoesFiltradas = todasSessoes;
-
-  if (microciclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
-    );
-  }
-
-  if (mes) {
-    sessoesFiltradas = sessoesFiltradas.filter((s) => {
-      if (s.mes && String(s.mes) === String(mes)) return true;
-      if (s.data) {
-        const partes = String(s.data).split("-");
-        if (partes.length >= 2) {
-          const mesNum = parseInt(partes[1], 10);
-          return String(mesNum) === String(mes);
-        }
-      }
-      return false;
-    });
-  }
+function calcularInformacoesEspacoLocais(todasSessoes, { dimensao_espaco, ...filtros } = {}) {
+  const sessoesFiltradas = filtrarSessoesLocais(todasSessoes, filtros);
 
   if (sessoesFiltradas.length === 0) {
     return ESTADO_VAZIO_ESPACO;
@@ -440,7 +427,7 @@ function calcularInformacoesEspacoLocais(todasSessoes, { microciclo, mes, dimens
  */
 function calcularDadosBarrasHorizontaisLocais(
   todasSessoes,
-  { macrociclo, mesociclo, microciclo, mes } = {},
+  filtros = {},
   dadosApi = []
 ) {
   if (Array.isArray(dadosApi) && dadosApi.length > 0) {
@@ -475,39 +462,7 @@ function calcularDadosBarrasHorizontaisLocais(
     }
   }
 
-  let sessoesFiltradas = Array.isArray(todasSessoes) ? todasSessoes : [];
-
-  if (macrociclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.macrocicloId ?? s.macrociclo) === String(macrociclo)
-    );
-  }
-
-  if (mesociclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.mesocicloId ?? s.mesociclo) === String(mesociclo)
-    );
-  }
-
-  if (microciclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
-    );
-  }
-
-  if (mes) {
-    sessoesFiltradas = sessoesFiltradas.filter((s) => {
-      if (s.mes && String(s.mes) === String(mes)) return true;
-      if (s.data) {
-        const partes = String(s.data).split("-");
-        if (partes.length >= 2) {
-          const mesNum = parseInt(partes[1], 10);
-          return String(mesNum) === String(mes);
-        }
-      }
-      return false;
-    });
-  }
+  const sessoesFiltradas = filtrarSessoesLocais(todasSessoes, filtros);
 
   const agrupadoPorMomento = {};
 
@@ -595,30 +550,10 @@ function calcularDadosBarrasHorizontaisLocais(
  */
 function calcularDadosFasesJogoLocais(
   todasSessoes,
-  { microciclo, mes },
+  filtros = {},
   dadosFasesApi = []
 ) {
-  let sessoesFiltradas = Array.isArray(todasSessoes) ? todasSessoes : [];
-
-  if (microciclo) {
-    sessoesFiltradas = sessoesFiltradas.filter(
-      (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
-    );
-  }
-
-  if (mes) {
-    sessoesFiltradas = sessoesFiltradas.filter((s) => {
-      if (s.mes && String(s.mes) === String(mes)) return true;
-      if (s.data) {
-        const partes = String(s.data).split("-");
-        if (partes.length >= 2) {
-          const mesNum = parseInt(partes[1], 10);
-          return String(mesNum) === String(mes);
-        }
-      }
-      return false;
-    });
-  }
+  const sessoesFiltradas = filtrarSessoesLocais(todasSessoes, filtros);
 
   // 1. Prioriza dados já consolidados por Fase de Jogo vindos do backend (quando disponíveis)
   if (Array.isArray(dadosFasesApi) && dadosFasesApi.length > 0) {
@@ -763,6 +698,7 @@ export default function DashboardPage({ onSelectNav }) {
   const [carregandoComparativo, setCarregandoComparativo] = useState(false);
   const [filtrosComparativos, setFiltrosComparativos] = useState({
     tipologia: "",
+    dimensao_espaco: "",
     momento_jogo: "",
     fase_jogo: "",
     principio_tatico: "",
@@ -781,16 +717,17 @@ export default function DashboardPage({ onSelectNav }) {
   const reqAtributosIdRef = useRef(0);
   const reqComparativoIdRef = useRef(0);
 
-  // Filtros de periodização e dimensão (US22 / US24 / US35 / US40 / US41)
+  // Filtros de periodização e sessão (US22 / US24 / US35 / US40 / US41)
   const [macrociclos, setMacrociclos] = useState([]);
   const [mesociclos, setMesociclos] = useState([]);
   const [microciclos, setMicrociclos] = useState([]);
+  const [sessoes, setSessoes] = useState([]);
 
   const [filtroMacro, setFiltroMacro] = useState("");
   const [filtroMeso, setFiltroMeso] = useState("");
   const [filtroMicro, setFiltroMicro] = useState("");
+  const [filtroSessao, setFiltroSessao] = useState("");
   const [filtroMes, setFiltroMes] = useState("");
-  const [filtroEspaco, setFiltroEspaco] = useState("");
 
   // Unidade de tempo dos gráficos (US26): "minutos" (absoluto) ou "percentual" (relativo).
   // É só estado de exibição: trocar não refaz a consulta nem limpa os filtros.
@@ -803,6 +740,7 @@ export default function DashboardPage({ onSelectNav }) {
         respMacro,
         respMeso,
         respMicro,
+        respSessoes,
         respPrincipios,
         respAtvSessao,
         respBiblioteca,
@@ -810,6 +748,7 @@ export default function DashboardPage({ onSelectNav }) {
         api.get("/ciclos/macrociclos/").catch(() => ({ data: [] })),
         api.get("/ciclos/mesociclos/").catch(() => ({ data: [] })),
         api.get("/ciclos/microciclos/").catch(() => ({ data: [] })),
+        api.get("/treinos/sessoes/").catch(() => ({ data: [] })),
         api.get("/treinos/comportamentos/").catch(() => ({ data: [] })),
         api.get("/treinos/atividades-sessao/").catch(() => ({ data: [] })),
         api.get("/treinos/biblioteca/").catch(() => ({ data: [] })),
@@ -818,6 +757,7 @@ export default function DashboardPage({ onSelectNav }) {
       setMacrociclos(Array.isArray(respMacro.data) ? respMacro.data : []);
       setMesociclos(Array.isArray(respMeso.data) ? respMeso.data : []);
       setMicrociclos(Array.isArray(respMicro.data) ? respMicro.data : []);
+      setSessoes(Array.isArray(respSessoes.data) ? respSessoes.data : []);
 
       const todasAtividadesBanco = [
         ...(Array.isArray(respAtvSessao.data) ? respAtvSessao.data : []),
@@ -924,6 +864,27 @@ export default function DashboardPage({ onSelectNav }) {
     return microciclos.filter((m) => String(m.mesociclo) === String(filtroMeso));
   }, [microciclos, filtroMeso]);
 
+  // Sessões filtradas pela hierarquia selecionada (Macro -> Meso -> Micro)
+  const sessoesFiltradas = useMemo(() => {
+    if (filtroMicro) {
+      return sessoes.filter((s) => String(s.microciclo) === String(filtroMicro));
+    }
+    if (filtroMeso) {
+      const idsMicros = new Set(microciclosFiltrados.map((m) => String(m.id)));
+      return sessoes.filter((s) => idsMicros.has(String(s.microciclo)));
+    }
+    if (filtroMacro) {
+      const idsMesos = new Set(mesociclosFiltrados.map((m) => String(m.id)));
+      const idsMicros = new Set(
+        microciclos
+          .filter((mc) => idsMesos.has(String(mc.mesociclo)))
+          .map((mc) => String(mc.id))
+      );
+      return sessoes.filter((s) => idsMicros.has(String(s.microciclo)));
+    }
+    return sessoes;
+  }, [sessoes, filtroMacro, filtroMeso, filtroMicro, mesociclosFiltrados, microciclosFiltrados, microciclos]);
+
   // Determina o macrociclo de contexto obrigatório da Análise Comparativa (US41)
   const macrocicloComparativoEfetivo = useMemo(() => {
     if (filtroMacro) return String(filtroMacro);
@@ -961,6 +922,7 @@ export default function DashboardPage({ onSelectNav }) {
     if (filtroMacro) params.macrociclo = filtroMacro;
     if (filtroMeso) params.mesociclo = filtroMeso;
     if (filtroMicro) params.microciclo = filtroMicro;
+    if (filtroSessao) params.sessao = filtroSessao;
     if (filtroMes) params.mes = filtroMes;
     if (filtroAtributoTecnico) params.atributo_tecnico = filtroAtributoTecnico;
 
@@ -988,6 +950,7 @@ export default function DashboardPage({ onSelectNav }) {
     filtroMacro,
     filtroMeso,
     filtroMicro,
+    filtroSessao,
     filtroMes,
     filtroAtributoTecnico,
   ]);
@@ -1010,8 +973,8 @@ export default function DashboardPage({ onSelectNav }) {
     if (filtrosComparativos.tipologia) {
       params.tipologia = filtrosComparativos.tipologia;
     }
-    if (filtroEspaco) {
-      params.dimensao_espaco = filtroEspaco;
+    if (filtrosComparativos.dimensao_espaco) {
+      params.dimensao_espaco = filtrosComparativos.dimensao_espaco;
     }
     if (filtrosComparativos.momento_jogo) {
       params.momento_jogo = filtrosComparativos.momento_jogo;
@@ -1042,7 +1005,7 @@ export default function DashboardPage({ onSelectNav }) {
         setCarregandoComparativo(false);
       }
     }
-  }, [macrocicloComparativoEfetivo, filtroEspaco, filtrosComparativos]);
+  }, [macrocicloComparativoEfetivo, filtrosComparativos]);
 
   // Busca indicadores gerais (US22), gráficos de atividades (US24) e dimensão do espaço (US35)
   const buscarIndicadores = useCallback(async () => {
@@ -1058,8 +1021,8 @@ export default function DashboardPage({ onSelectNav }) {
     if (filtroMacro) params.macrociclo = filtroMacro;
     if (filtroMeso) params.mesociclo = filtroMeso;
     if (filtroMicro) params.microciclo = filtroMicro;
+    if (filtroSessao) params.sessao = filtroSessao;
     if (filtroMes) params.mes = filtroMes;
-    if (filtroEspaco) params.dimensao_espaco = filtroEspaco;
 
     try {
       const [respInd, respAtv, respEsp, respSessoes, respAtvSessao, respComp] = await Promise.all([
@@ -1125,6 +1088,7 @@ export default function DashboardPage({ onSelectNav }) {
           macrociclo: filtroMacro,
           mesociclo: filtroMeso,
           microciclo: filtroMicro,
+          sessao: filtroSessao,
           mes: filtroMes,
         })
       );
@@ -1139,6 +1103,7 @@ export default function DashboardPage({ onSelectNav }) {
           macrociclo: filtroMacro,
           mesociclo: filtroMeso,
           microciclo: filtroMicro,
+          sessao: filtroSessao,
           mes: filtroMes,
         })
       );
@@ -1153,8 +1118,8 @@ export default function DashboardPage({ onSelectNav }) {
           macrociclo: filtroMacro,
           mesociclo: filtroMeso,
           microciclo: filtroMicro,
+          sessao: filtroSessao,
           mes: filtroMes,
-          dimensao_espaco: filtroEspaco,
         })
       );
     }
@@ -1172,6 +1137,7 @@ export default function DashboardPage({ onSelectNav }) {
           macrociclo: filtroMacro,
           mesociclo: filtroMeso,
           microciclo: filtroMicro,
+          sessao: filtroSessao,
           mes: filtroMes,
         },
         listaDaApi.length > 0 ? listaDaApi : []
@@ -1195,6 +1161,7 @@ export default function DashboardPage({ onSelectNav }) {
           macrociclo: filtroMacro,
           mesociclo: filtroMeso,
           microciclo: filtroMicro,
+          sessao: filtroSessao,
           mes: filtroMes,
         },
         listaFasesDaApi.length > 0 ? listaFasesDaApi : []
@@ -1222,6 +1189,7 @@ export default function DashboardPage({ onSelectNav }) {
             macrociclo: filtroMacro,
             mesociclo: filtroMeso,
             microciclo: filtroMicro,
+            sessao: filtroSessao,
             mes: filtroMes,
           },
           dadosComportamentosApi?.comportamentos || []
@@ -1231,7 +1199,7 @@ export default function DashboardPage({ onSelectNav }) {
         setDadosComportamentos(ESTADO_VAZIO_COMPORTAMENTOS);
       }
     }
-  }, [filtroMacro, filtroMeso, filtroMicro, filtroMes, filtroEspaco]);
+  }, [filtroMacro, filtroMeso, filtroMicro, filtroSessao, filtroMes]);
 
   // Atualiza indicadores e gráficos ao mudar os filtros ou ao carregar a tela
   useEffect(() => {
@@ -1254,10 +1222,6 @@ export default function DashboardPage({ onSelectNav }) {
   };
 
   const alterarFiltroComparativo = (campo, valor) => {
-    if (campo === "dimensao_espaco") {
-      setFiltroEspaco(valor);
-      return;
-    }
     setFiltrosComparativos((prev) => ({
       ...prev,
       [campo]: valor,
@@ -1265,9 +1229,9 @@ export default function DashboardPage({ onSelectNav }) {
   };
 
   const limparFiltrosComparativos = () => {
-    setFiltroEspaco("");
     setFiltrosComparativos({
       tipologia: "",
+      dimensao_espaco: "",
       momento_jogo: "",
       fase_jogo: "",
       principio_tatico: "",
@@ -1279,11 +1243,12 @@ export default function DashboardPage({ onSelectNav }) {
     setFiltroMacro("");
     setFiltroMeso("");
     setFiltroMicro("");
+    setFiltroSessao("");
     setFiltroMes("");
-    setFiltroEspaco("");
     setFiltroAtributoTecnico("");
     setFiltrosComparativos({
       tipologia: "",
+      dimensao_espaco: "",
       momento_jogo: "",
       fase_jogo: "",
       principio_tatico: "",
@@ -1294,10 +1259,11 @@ export default function DashboardPage({ onSelectNav }) {
     filtroMacro ||
     filtroMeso ||
     filtroMicro ||
+    filtroSessao ||
     filtroMes ||
-    filtroEspaco ||
     filtroAtributoTecnico ||
     filtrosComparativos.tipologia ||
+    filtrosComparativos.dimensao_espaco ||
     filtrosComparativos.momento_jogo ||
     filtrosComparativos.fase_jogo ||
     filtrosComparativos.principio_tatico
@@ -1577,6 +1543,7 @@ export default function DashboardPage({ onSelectNav }) {
                       setFiltroMacro(e.target.value);
                       setFiltroMeso("");
                       setFiltroMicro("");
+                      setFiltroSessao("");
                     }}
                     className="w-full rounded-xl border border-[#E4DFD2] bg-[#F5F2EA]/40 px-3 py-2 text-xs font-medium text-[#10281E] focus:border-[#0E3A29] focus:outline-none"
                   >
@@ -1599,6 +1566,7 @@ export default function DashboardPage({ onSelectNav }) {
                     onChange={(e) => {
                       setFiltroMeso(e.target.value);
                       setFiltroMicro("");
+                      setFiltroSessao("");
                     }}
                     className="w-full rounded-xl border border-[#E4DFD2] bg-[#F5F2EA]/40 px-3 py-2 text-xs font-medium text-[#10281E] focus:border-[#0E3A29] focus:outline-none"
                   >
@@ -1618,7 +1586,10 @@ export default function DashboardPage({ onSelectNav }) {
                   </label>
                   <select
                     value={filtroMicro}
-                    onChange={(e) => setFiltroMicro(e.target.value)}
+                    onChange={(e) => {
+                      setFiltroMicro(e.target.value);
+                      setFiltroSessao("");
+                    }}
                     className="w-full rounded-xl border border-[#E4DFD2] bg-[#F5F2EA]/40 px-3 py-2 text-xs font-medium text-[#10281E] focus:border-[#0E3A29] focus:outline-none"
                   >
                     <option value="">Selecionar microciclo</option>
@@ -1630,19 +1601,20 @@ export default function DashboardPage({ onSelectNav }) {
                   </select>
                 </div>
 
-                {/* Dimensão do Espaço (US35 / RF35) */}
+                {/* Sessão */}
                 <div>
                   <label className="block text-[11px] font-medium text-[#8A8D80] mb-1">
-                    Dimensão do espaço
+                    Sessão
                   </label>
                   <select
-                    value={filtroEspaco}
-                    onChange={(e) => setFiltroEspaco(e.target.value)}
+                    value={filtroSessao}
+                    onChange={(e) => setFiltroSessao(e.target.value)}
                     className="w-full rounded-xl border border-[#E4DFD2] bg-[#F5F2EA]/40 px-3 py-2 text-xs font-medium text-[#10281E] focus:border-[#0E3A29] focus:outline-none"
                   >
-                    {OPCOES_DIMENSAO_ESPACO.map((opt) => (
-                      <option key={opt.valor} value={opt.valor}>
-                        {opt.label}
+                    <option value="">Todas as sessões</option>
+                    {sessoesFiltradas.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nome || `Sessão ${s.sequencia || s.id}`}
                       </option>
                     ))}
                   </select>
@@ -1769,10 +1741,7 @@ export default function DashboardPage({ onSelectNav }) {
           >
             <GraficoAnaliseComparativa
               dadosComparativos={dadosComparativos}
-              filtros={{
-                ...filtrosComparativos,
-                dimensao_espaco: filtroEspaco,
-              }}
+              filtros={filtrosComparativos}
               onChangeFiltro={alterarFiltroComparativo}
               onLimparFiltros={limparFiltrosComparativos}
               tipologiasDisponiveis={tipologiasCatalogo}
@@ -1786,7 +1755,7 @@ export default function DashboardPage({ onSelectNav }) {
           </section>
 
           {/* Tratamento e Estabilidade em Consultas com Resultado Vazio (RN07) */}
-          {(indicadores.estado_vazio || dadosAtividades.estado_vazio || (filtroEspaco && dadosEspaco.estado_vazio)) && (
+          {(indicadores.estado_vazio || dadosAtividades.estado_vazio) && (
             <section
               aria-label="Aviso de período sem dados"
               className="mt-6 flex flex-col gap-3 rounded-2xl border border-[#E4DFD2] bg-white p-6 shadow-2xs sm:flex-row sm:items-center"
@@ -1805,13 +1774,12 @@ export default function DashboardPage({ onSelectNav }) {
               </div>
               <div className="flex-1">
                 <h3 className="font-display text-base font-bold text-[#10281E]">
-                  {(filtroEspaco && dadosEspaco.mensagem) ||
-                    dadosAtividades.mensagem ||
+                  {dadosAtividades.mensagem ||
                     indicadores.mensagem ||
                     "Nenhum treino registrado neste período."}
                 </h3>
                 <p className="mt-0.5 text-xs text-[#8A8D80]">
-                  Tente selecionar outro macrociclo, mesociclo, microciclo, dimensão de espaço ou mês para visualizar os indicadores e gráficos.
+                  Tente selecionar outro macrociclo, mesociclo, microciclo, sessão ou mês para visualizar os indicadores e gráficos.
                 </p>
               </div>
               {temFiltroAtivo && (

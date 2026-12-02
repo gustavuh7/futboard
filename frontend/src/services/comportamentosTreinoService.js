@@ -58,7 +58,7 @@ export function distribuirTempoClassificacoes(tempo, itens) {
  */
 export function calcularDadosComportamentosLocais(
   todasSessoes,
-  { microciclo, mes, macrociclo, mesociclo } = {},
+  { microciclo, sessao, mes, macrociclo, mesociclo } = {},
   dadosApi = []
 ) {
   let sessoesFiltradas = Array.isArray(todasSessoes) ? todasSessoes : [];
@@ -78,6 +78,12 @@ export function calcularDadosComportamentosLocais(
   if (microciclo) {
     sessoesFiltradas = sessoesFiltradas.filter(
       (s) => String(s.microcicloId ?? s.microciclo) === String(microciclo)
+    );
+  }
+
+  if (sessao) {
+    sessoesFiltradas = sessoesFiltradas.filter(
+      (s) => String(s.id) === String(sessao)
     );
   }
 
