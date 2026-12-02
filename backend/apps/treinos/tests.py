@@ -979,6 +979,83 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(self.bib_cf1.comprimento, 24)
         self.assertEqual(self.bib_cf1.dimensao_espaco, "Pequeno")
 
+    def test_editar_atividade_na_biblioteca_propaga_para_sessao_e_dashboard(self):
+        post_resp = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "atividade_biblioteca": self.bib_cf1.id,
+                "ordem": 1,
+                "tempo": 20,
+            },
+            format="json",
+        )
+        self.assertEqual(post_resp.status_code, status.HTTP_201_CREATED)
+        atividade_sessao_id = post_resp.json()["id"]
+
+        patch_resp = self.client.patch(
+            f"/api/treinos/biblioteca/{self.bib_cf1.id}/",
+            {
+                "nome": "G2XG Atualizado",
+                "comportamentos": [*self.bib_cf1.comportamentos, "Pressão Pós-Perda"],
+                "comprimento": 30,
+                "largura": 30,
+                "numero_jogadores": 6,
+            },
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK)
+
+        sessao_resp = self.client.get(f"{self.list_url}{atividade_sessao_id}/")
+        self.assertEqual(sessao_resp.status_code, status.HTTP_200_OK)
+        sessao_body = sessao_resp.json()
+        self.assertEqual(sessao_body["nome"], "G2XG Atualizado")
+        self.assertIn("Pressão Pós-Perda", sessao_body["comportamentos"])
+        self.assertEqual(sessao_body["dimensao_espaco"], "Médio")
+        self.assertAlmostEqual(sessao_body["area_por_jogador"], 150.0)
+
+        atividades_dash = self.client.get("/api/treinos/atividades-treino/")
+        self.assertEqual(atividades_dash.status_code, status.HTTP_200_OK)
+        nomes_dash = [item["nome"] for item in atividades_dash.json()["atividades"]]
+        self.assertIn("G2XG Atualizado", nomes_dash)
+
+        comportamentos_dash = self.client.get("/api/treinos/comportamentos-treino/")
+        self.assertEqual(comportamentos_dash.status_code, status.HTTP_200_OK)
+        nomes_comp = [
+            item["comportamento"] for item in comportamentos_dash.json()["comportamentos"]
+        ]
+        self.assertIn("Pressão Pós-Perda", nomes_comp)
+
+    def test_editar_apenas_nome_na_biblioteca_preserva_medidas_customizadas_na_sessao(self):
+        post_resp = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "atividade_biblioteca": self.bib_cf1.id,
+                "ordem": 1,
+                "tempo": 25,
+                "comprimento": 30,
+                "largura": 30,
+                "numero_jogadores": 6,
+            },
+            format="json",
+        )
+        self.assertEqual(post_resp.status_code, status.HTTP_201_CREATED)
+        atividade_sessao_id = post_resp.json()["id"]
+
+        patch_resp = self.client.patch(
+            f"/api/treinos/biblioteca/{self.bib_cf1.id}/",
+            {"nome": "G2XG Renomeado"},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK)
+
+        atividade_sessao = AtividadeSessao.objects.get(pk=atividade_sessao_id)
+        self.assertEqual(atividade_sessao.nome, "G2XG Renomeado")
+        self.assertEqual(atividade_sessao.tempo, 25)
+        self.assertEqual(atividade_sessao.comprimento, 30)
+        self.assertEqual(atividade_sessao.dimensao_espaco, "Médio")
+
 
 class IndicadoresTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
     """Testes automatizados da US22 / RF22 (Exibir indicador de treino — RN03, RN06 e RN07)."""
@@ -1496,22 +1573,22 @@ class InformacoesAtividadesTreinoUnitTests(SimpleTestCase):
         resultado = calcular_informacoes_atividades_treino(atividades)
 
         self.assertFalse(resultado["estado_vazio"])
-        # Ataque deve ter 35 minutos (20 + 15) e 2 execuções
-        # Trans Of deve ter 20 minutos e 1 execução
-        # Defesa deve ter 15 minutos e 1 execução
+        # ATV1 (20 min): Ataque (10) + Trans Of (10)
+        # ATV2 (15 min): Defesa (8) + Ataque (7)
+        # Totais: Ataque = 17, Trans Of = 10, Defesa = 8 (soma = 35 = 20 + 15)
         momentos_map = {item["nome"]: item for item in resultado["por_momento_jogo"]}
         self.assertIn("Ataque", momentos_map)
-        self.assertEqual(momentos_map["Ataque"]["minutos"], 35)
+        self.assertEqual(momentos_map["Ataque"]["minutos"], 17)
         self.assertEqual(momentos_map["Ataque"]["execucoes"], 2)
         self.assertEqual(momentos_map["Ataque"]["codigo"], "Ataque")
         self.assertEqual(momentos_map["Ataque"]["id"], "momento-ataque")
 
         self.assertIn("Trans Of", momentos_map)
-        self.assertEqual(momentos_map["Trans Of"]["minutos"], 20)
+        self.assertEqual(momentos_map["Trans Of"]["minutos"], 10)
         self.assertEqual(momentos_map["Trans Of"]["execucoes"], 1)
 
         self.assertIn("Defesa", momentos_map)
-        self.assertEqual(momentos_map["Defesa"]["minutos"], 15)
+        self.assertEqual(momentos_map["Defesa"]["minutos"], 8)
         self.assertEqual(momentos_map["Defesa"]["execucoes"], 1)
 
         # O retorno vazio também inclui a chave
@@ -1561,28 +1638,82 @@ class InformacoesAtividadesTreinoUnitTests(SimpleTestCase):
         resultado = calcular_informacoes_atividades_treino(atividades)
 
         self.assertFalse(resultado["estado_vazio"])
-        # 1ª Construção deve ter 35 minutos (20 + 15) e 2 execuções
-        # Criação deve ter 20 minutos e 1 execução
-        # Finalização deve ter 15 minutos e 1 execução
+        # ATV1 (20 min): 1ª Construção (10) + Criação (10)
+        # ATV2 (15 min): Finalização (8) + 1ª Construção (7)
+        # Totais: 1ª Construção = 17, Criação = 10, Finalização = 8 (soma = 35 = 20 + 15)
         fases_map = {item["nome"]: item for item in resultado["por_fase_jogo"]}
         self.assertIn("1ª Construção", fases_map)
-        self.assertEqual(fases_map["1ª Construção"]["minutos"], 35)
+        self.assertEqual(fases_map["1ª Construção"]["minutos"], 17)
         self.assertEqual(fases_map["1ª Construção"]["execucoes"], 2)
         self.assertEqual(fases_map["1ª Construção"]["codigo"], "1ª Construção")
         self.assertEqual(fases_map["1ª Construção"]["fase_jogo"], "1ª Construção")
         self.assertEqual(fases_map["1ª Construção"]["id"], "fase-1ª-construção")
 
         self.assertIn("Criação", fases_map)
-        self.assertEqual(fases_map["Criação"]["minutos"], 20)
+        self.assertEqual(fases_map["Criação"]["minutos"], 10)
         self.assertEqual(fases_map["Criação"]["execucoes"], 1)
 
         self.assertIn("Finalização", fases_map)
-        self.assertEqual(fases_map["Finalização"]["minutos"], 15)
+        self.assertEqual(fases_map["Finalização"]["minutos"], 8)
         self.assertEqual(fases_map["Finalização"]["execucoes"], 1)
 
         # O retorno vazio também inclui a chave
         resultado_vazio = calcular_informacoes_atividades_treino([])
         self.assertEqual(resultado_vazio["por_fase_jogo"], [])
+
+    def test_distribuicao_sem_duplicacao_em_todos_os_graficos_classificacoes(self):
+        """Garante que 1, 2 ou 3+ classificações nunca multiplicam os minutos da atividade."""
+        s01 = self._criar_sessao_em_memoria(1, "S01", 1, "2026-08-01")
+        s02 = self._criar_sessao_em_memoria(2, "S02", 2, "2026-08-02")
+
+        atividades = [
+            AtividadeSessao(
+                id=1,
+                sessao=s01,
+                codigo="ATV1",
+                nome="Atividade Multi",
+                tipologia="Rondo",
+                tipo_ssp="Especial",
+                ordem=1,
+                tempo=20,
+                momentos_jogo=["Ataque"],
+                fases_jogo=["1ª Construção", "Criação"],
+                comportamentos=["Cobertura", "Contenção", "Reação pós-perda"],
+                atributos_tecnicos=["Passe", "Domínio"],
+            ),
+            AtividadeSessao(
+                id=2,
+                sessao=s02,
+                codigo="ATV2",
+                nome="Atividade Sem Classificações",
+                tipologia="Confrontos",
+                tipo_ssp="Dirigido",
+                ordem=1,
+                tempo=10,
+                momentos_jogo=[],
+                fases_jogo=[],
+                comportamentos=[],
+                atributos_tecnicos=[],
+            ),
+        ]
+
+        res_atv = calcular_informacoes_atividades_treino(atividades)
+        self.assertEqual(
+            sum(item["minutos"] for item in res_atv["por_momento_jogo"]), 20
+        )
+        self.assertEqual(
+            sum(item["minutos"] for item in res_atv["por_fase_jogo"]), 20
+        )
+
+        res_comp = calcular_informacoes_comportamentos_treino(atividades)
+        self.assertEqual(
+            sum(item["minutos"] for item in res_comp["comportamentos"]), 20
+        )
+
+        res_atrib = calcular_informacoes_atributos_tecnicos_treino(atividades)
+        self.assertEqual(
+            sum(item["minutos"] for item in res_atrib["atributos"]), 20
+        )
 
 
 class InformacoesAtividadesTreinoApiTests(UsuarioAprovadoMixin, APITestCase):

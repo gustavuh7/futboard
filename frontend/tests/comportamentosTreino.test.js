@@ -6,6 +6,7 @@ import {
   ESTADO_VAZIO_COMPORTAMENTOS,
   calcularDadosComportamentosLocais,
   buscarComportamentosTreino,
+  distribuirTempoClassificacoes,
 } from "../src/services/comportamentosTreinoService.js";
 
 beforeEach(() => {
@@ -68,7 +69,7 @@ test("Cenário 2 (Resultado Vazio): sessões sem nenhum comportamento associado 
   assert.deepEqual(resultado.comportamentos, []);
 });
 
-test("Cenário 1 e RN39: calcula minutagem integral para múltiplos comportamentos vinculados na mesma atividade", () => {
+test("Cenário 1: distribui a duração entre múltiplos comportamentos sem duplicar o tempo total", () => {
   // Atividade única de 20 minutos com 3 comportamentos: Cobertura, Contenção, Reação pós-perda
   const sessoes = [
     {
@@ -92,21 +93,36 @@ test("Cenário 1 e RN39: calcula minutagem integral para múltiplos comportament
   assert.equal(resultado.estado_vazio, false);
   assert.equal(resultado.mensagem, null);
   assert.equal(resultado.total_comportamentos_distintos, 3);
-  // RN39: cada comportamento recebe os 20 minutos integralmente
-  assert.equal(resultado.minutos_totais_comportamentos, 60);
+  // Soma distribuída preserva exatamente os 20 minutos da atividade
+  assert.equal(resultado.minutos_totais_comportamentos, 20);
   // RN03: tempo líquido da sessão/atividade é 20 minutos
   assert.equal(resultado.minutos_totais_liquidos, 20);
 
-  const nomes = resultado.comportamentos.map((c) => c.nome);
-  assert.ok(nomes.includes("Cobertura"));
-  assert.ok(nomes.includes("Contenção"));
-  assert.ok(nomes.includes("Reação pós-perda"));
-
+  const mapa = Object.fromEntries(
+    resultado.comportamentos.map((c) => [c.nome, c])
+  );
+  assert.equal(mapa["Cobertura"].minutos, 7);
+  assert.equal(mapa["Contenção"].minutos, 7);
+  assert.equal(mapa["Reação pós-perda"].minutos, 6);
   for (const comp of resultado.comportamentos) {
-    assert.equal(comp.minutos, 20);
     assert.equal(comp.execucoes, 1);
-    assert.equal(comp.percentual_tempo, 100.0);
   }
+});
+
+test("distribuirTempoClassificacoes preserva 100% para 1 item e distribui equilibradamente para 2+", () => {
+  assert.deepEqual(distribuirTempoClassificacoes(20, ["A"]), [
+    { item: "A", minutos: 20 },
+  ]);
+  assert.deepEqual(distribuirTempoClassificacoes(20, ["A", "B"]), [
+    { item: "A", minutos: 10 },
+    { item: "B", minutos: 10 },
+  ]);
+  assert.deepEqual(distribuirTempoClassificacoes(20, ["A", "B", "C"]), [
+    { item: "A", minutos: 7 },
+    { item: "B", minutos: 7 },
+    { item: "C", minutos: 6 },
+  ]);
+  assert.deepEqual(distribuirTempoClassificacoes(20, []), []);
 });
 
 test("Cenário 1: ordena comportamentos em ordem decrescente de minutagem", () => {
@@ -136,17 +152,17 @@ test("Cenário 1: ordena comportamentos em ordem decrescente de minutagem", () =
 
   assert.equal(resultado.estado_vazio, false);
   assert.equal(resultado.total_comportamentos_distintos, 3);
-  // Amplitude = 30 + 15 = 45 min
-  // Quebrar Linha = 30 min
-  // Abrir o Campo = 15 min
+  // 30 min -> Amplitude (15) + Quebrar Linha (15)
+  // 15 min -> Amplitude (8) + Abrir o Campo (7)
+  // Amplitude = 15 + 8 = 23 min | Quebrar Linha = 15 min | Abrir o Campo = 7 min
   assert.equal(resultado.comportamentos[0].nome, "Amplitude");
-  assert.equal(resultado.comportamentos[0].minutos, 45);
+  assert.equal(resultado.comportamentos[0].minutos, 23);
 
   assert.equal(resultado.comportamentos[1].nome, "Quebrar Linha");
-  assert.equal(resultado.comportamentos[1].minutos, 30);
+  assert.equal(resultado.comportamentos[1].minutos, 15);
 
   assert.equal(resultado.comportamentos[2].nome, "Abrir o Campo");
-  assert.equal(resultado.comportamentos[2].minutos, 15);
+  assert.equal(resultado.comportamentos[2].minutos, 7);
 });
 
 test("RN03: simultaneidade calcula tempo líquido considerando o maior tempo da mesma ordem", () => {

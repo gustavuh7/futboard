@@ -375,12 +375,29 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             )
         return super().create(validated_data)
 
+    @transaction.atomic
     def update(self, instance, validated_data):
+        valores_anteriores = {
+            campo: (
+                list(getattr(instance, campo))
+                if isinstance(getattr(instance, campo), list)
+                else getattr(instance, campo)
+            )
+            for campo in AtividadeBiblioteca.CAMPOS_SINCRONIZADOS_SESSAO
+        }
         if "comportamentos" in validated_data:
             validated_data["comportamentos"] = sincronizar_comportamentos_taticos(
                 validated_data["comportamentos"]
             )
-        return super().update(instance, validated_data)
+        atividade = super().update(instance, validated_data)
+        campos_alterados = [
+            campo
+            for campo, valor_anterior in valores_anteriores.items()
+            if getattr(atividade, campo) != valor_anterior
+        ]
+        if campos_alterados:
+            atividade.sincronizar_usos_em_sessoes(campos_alterados)
+        return atividade
 
 
 class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.ModelSerializer):
@@ -478,21 +495,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
         # 1. US23: Copia atributos da AtividadeBiblioteca se for criação a partir dela
         atividade_bib = attrs.get("atividade_biblioteca")
         if atividade_bib and not instance:
-            campos_copiar = [
-                "codigo",
-                "nome",
-                "tipologia",
-                "tipo_ssp",
-                "orientacao",
-                "comprimento",
-                "largura",
-                "numero_jogadores",
-                "momentos_jogo",
-                "fases_jogo",
-                "comportamentos",
-                "atributos_tecnicos",
-            ]
-            for campo in campos_copiar:
+            for campo in AtividadeBiblioteca.CAMPOS_SINCRONIZADOS_SESSAO:
                 valor_atual = attrs.get(campo)
                 if campo not in attrs or valor_atual in (None, "", []):
                     valor_bib = getattr(atividade_bib, campo)
