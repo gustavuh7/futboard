@@ -13,6 +13,7 @@ import api from "../services/api.js";
 import {
   ESTADO_VAZIO_COMPORTAMENTOS,
   calcularDadosComportamentosLocais,
+  distribuirTempoClassificacoes,
 } from "../services/comportamentosTreinoService.js";
 
 const MAPA_MOMENTOS_EXIBICAO = {
@@ -475,11 +476,22 @@ function calcularDadosBarrasHorizontaisLocais(
       if (!Number.isFinite(tempo) || tempo <= 0) continue;
 
       const momentos = Array.isArray(atv?.momentos_jogo) ? atv.momentos_jogo : [];
+      const momentosVistos = new Set();
+      const momentosUnicos = [];
       for (const momentoBruto of momentos) {
         const textoMomento = String(momentoBruto || "").trim();
         if (!textoMomento) continue;
         const nomeMomento = MAPA_MOMENTOS_EXIBICAO[textoMomento] || textoMomento;
+        const chaveMomento = nomeMomento.toLowerCase();
+        if (momentosVistos.has(chaveMomento)) continue;
+        momentosVistos.add(chaveMomento);
+        momentosUnicos.push(nomeMomento);
+      }
 
+      for (const { item: nomeMomento, minutos: tempoMomento } of distribuirTempoClassificacoes(
+        tempo,
+        momentosUnicos
+      )) {
         if (!agrupadoPorMomento[nomeMomento]) {
           agrupadoPorMomento[nomeMomento] = {
             id: `momento-${nomeMomento.toLowerCase().replace(/\s+/g, "-")}`,
@@ -489,7 +501,7 @@ function calcularDadosBarrasHorizontaisLocais(
             execucoes: 0,
           };
         }
-        agrupadoPorMomento[nomeMomento].minutos += tempo;
+        agrupadoPorMomento[nomeMomento].minutos += tempoMomento;
         agrupadoPorMomento[nomeMomento].execucoes += 1;
       }
     }
@@ -615,27 +627,49 @@ function calcularDadosFasesJogoLocais(
       if (fases.length === 0) continue;
 
       const tempoAtividade = Number(atv?.tempo ?? atv?.minutos ?? 0);
+      const fasesVistas = new Set();
+      const fasesSemTempoExplicito = [];
+      const fasesComTempoExplicito = [];
 
       for (const faseItem of fases) {
         let nomeFase = "";
-        let minutosFase = tempoAtividade;
+        let minutosExplicitos = null;
 
         if (faseItem && typeof faseItem === "object") {
           nomeFase = String(
             faseItem.nome || faseItem.fase_jogo || faseItem.fase || ""
           ).trim();
           if (faseItem.minutos !== undefined || faseItem.tempo !== undefined) {
-            minutosFase = Number(faseItem.minutos ?? faseItem.tempo ?? 0);
+            minutosExplicitos = Number(faseItem.minutos ?? faseItem.tempo ?? 0);
           }
         } else {
           nomeFase = String(faseItem || "").trim();
         }
 
-        if (!nomeFase || !Number.isFinite(minutosFase) || minutosFase <= 0) {
-          continue;
-        }
-
+        if (!nomeFase) continue;
         const chaveFase = nomeFase.toLowerCase();
+        if (fasesVistas.has(chaveFase)) continue;
+        fasesVistas.add(chaveFase);
+
+        if (minutosExplicitos !== null) {
+          if (Number.isFinite(minutosExplicitos) && minutosExplicitos > 0) {
+            fasesComTempoExplicito.push({ chaveFase, nomeFase, minutos: minutosExplicitos });
+          }
+        } else {
+          fasesSemTempoExplicito.push({ chaveFase, nomeFase });
+        }
+      }
+
+      const fasesParaSomar = [
+        ...fasesComTempoExplicito,
+        ...distribuirTempoClassificacoes(tempoAtividade, fasesSemTempoExplicito).map(
+          ({ item, minutos }) => ({ ...item, minutos })
+        ),
+      ];
+
+      for (const { chaveFase, nomeFase, minutos: minutosFase } of fasesParaSomar) {
+        if (!Number.isFinite(minutosFase) || minutosFase <= 0) continue;
+
         if (!agrupadoPorFase[chaveFase]) {
           agrupadoPorFase[chaveFase] = {
             id: `fase-${chaveFase.replace(/\s+/g, "-")}`,

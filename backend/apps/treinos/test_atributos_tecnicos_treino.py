@@ -68,8 +68,8 @@ class AtributosTecnicosTreinoUnitTests(SimpleTestCase):
             {
                 "id": "dominio orientado",
                 "nome": "Domínio orientado",
-                "minutos": 10,
-                "percentual_tempo": 66.67,
+                "minutos": 4,
+                "percentual_tempo": 26.67,
                 "ocorrencias": 1,
             },
         )
@@ -188,9 +188,9 @@ class AtributosTecnicosTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
                 for a in dados["atributos"]
             ],
             [
-                ("Domínio orientado", 32, 91.43, 2),
-                ("Passe Ruptura", 25, 71.43, 2),
-                ("Cabeceio", 12, 34.29, 1),
+                ("Domínio orientado", 16, 45.71, 2),
+                ("Passe Ruptura", 15, 42.86, 2),
+                ("Cabeceio", 6, 17.14, 1),
             ],
         )
 
@@ -233,11 +233,11 @@ class AtributosTecnicosTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
             (atributo["id"], atributo["minutos"], atributo["ocorrencias"]),
             (
                 "dominio orientado",
-                41,
+                25,
                 3,
             ),
         )
-        self.assertEqual(atributo["percentual_tempo"], 65.08)
+        self.assertEqual(atributo["percentual_tempo"], 39.68)
 
     def test_atributo_sem_correspondencia_preserva_tempo_liquido_do_periodo(self):
         self.assertEqual(

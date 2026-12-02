@@ -30,12 +30,26 @@ export async function buscarComportamentosTreino(filtros = {}) {
   return resposta.data;
 }
 
+export function distribuirTempoClassificacoes(tempo, itens) {
+  const lista = Array.isArray(itens) ? itens : [];
+  const quantidade = lista.length;
+  const tempoInteiro = Math.round(Number(tempo) || 0);
+  if (quantidade <= 0 || tempoInteiro <= 0) return [];
+
+  const base = Math.floor(tempoInteiro / quantidade);
+  const resto = tempoInteiro % quantidade;
+  return lista.map((item, indice) => ({
+    item,
+    minutos: base + (indice < resto ? 1 : 0),
+  }));
+}
+
 /**
  * Consolida os dados para o gráfico de barras horizontais de Comportamentos do Treino (US38 / RF38).
  *
  * Regras de Negócio aplicadas:
- * - [RN39] Distribuição de Comportamentos: Uma atividade pode conter múltiplos comportamentos
- *   táticos registrados, contabilizando o tempo integral da execução para cada comportamento vinculado.
+ * - Distribuição proporcional e equilibrada: uma atividade com múltiplos comportamentos
+ *   táticos distribui sua duração entre eles, sem multiplicar o tempo total.
  * - [RN03] Simultaneidade e contagem de tempo líquido: atividades com a mesma ordem na mesma sessão
  *   possuem maior tempo registrado contabilizado na duração líquida da sessão/período.
  * - [RN07] Estado vazio estável: quando não existirem treinos com comportamentos no período filtrado,
@@ -142,8 +156,9 @@ export function calcularDadosComportamentosLocais(
         temposGlobaisOrdem[chaveOrdem] = tempo;
       }
 
-      // RN39: cada comportamento da atividade recebe o tempo da execução
+      // Distribui o tempo da execução entre os comportamentos únicos da atividade
       const nomesProcessados = new Set();
+      const comportamentosUnicos = [];
       for (const compItem of comps) {
         let nome = "";
         if (compItem && typeof compItem === "object") {
@@ -156,7 +171,13 @@ export function calcularDadosComportamentosLocais(
         const chaveNormalizada = nome.toLowerCase();
         if (nomesProcessados.has(chaveNormalizada)) continue;
         nomesProcessados.add(chaveNormalizada);
+        comportamentosUnicos.push({ chaveNormalizada, nome });
+      }
 
+      for (const { item: { chaveNormalizada, nome }, minutos: tempoComp } of distribuirTempoClassificacoes(
+        tempo,
+        comportamentosUnicos
+      )) {
         if (!agrupado[chaveNormalizada]) {
           agrupado[chaveNormalizada] = {
             id: `comp-${chaveNormalizada.replace(/\s+/g, "-")}`,
@@ -168,8 +189,8 @@ export function calcularDadosComportamentosLocais(
         }
 
         const dadosComp = agrupado[chaveNormalizada];
-        if (!(chaveOrdem in dadosComp.tempos_ordem) || tempo > dadosComp.tempos_ordem[chaveOrdem]) {
-          dadosComp.tempos_ordem[chaveOrdem] = tempo;
+        if (!(chaveOrdem in dadosComp.tempos_ordem) || tempoComp > dadosComp.tempos_ordem[chaveOrdem]) {
+          dadosComp.tempos_ordem[chaveOrdem] = tempoComp;
         }
         dadosComp.execucoes += 1;
       }

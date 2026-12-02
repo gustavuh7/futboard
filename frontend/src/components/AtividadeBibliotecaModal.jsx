@@ -65,7 +65,6 @@ export default function AtividadeBibliotecaModal({
 }) {
   const isEditing = Boolean(initialData);
 
-  const [sessao, setSessao] = useState("");
   const [codigo, setCodigo] = useState("");
   const [nome, setNome] = useState("");
   const [ordem, setOrdem] = useState("");
@@ -101,7 +100,6 @@ export default function AtividadeBibliotecaModal({
   const containerRef = useRef(null);
 
   const resetForm = () => {
-    setSessao("");
     setCodigo("");
     setNome("");
     setOrdem("");
@@ -126,7 +124,6 @@ export default function AtividadeBibliotecaModal({
   useEffect(() => {
     if (isOpen) {
       if (initialData) {
-        setSessao(initialData.sessao || "");
         setCodigo(initialData.codigo || "");
         setNome(initialData.nome || "");
         setOrdem(
@@ -599,24 +596,7 @@ export default function AtividadeBibliotecaModal({
           )}
 
           {/* LINHA 1 */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-4">
-            <div>
-              <label
-                htmlFor="campo-sessao"
-                className="mb-1 block text-xs font-medium text-[#10281E]"
-              >
-                Sessão
-              </label>
-              <select
-                id="campo-sessao"
-                value={sessao}
-                onChange={(e) => setSessao(e.target.value)}
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
-              >
-                <option value="">Sem sessão</option>
-              </select>
-            </div>
-
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
             <div>
               <label
                 htmlFor="campo-codigo"
