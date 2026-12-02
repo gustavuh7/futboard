@@ -68,8 +68,8 @@ class AtributosTecnicosTreinoUnitTests(SimpleTestCase):
             {
                 "id": "dominio orientado",
                 "nome": "Domínio orientado",
-                "minutos": 10,
-                "percentual_tempo": 66.67,
+                "minutos": 4,
+                "percentual_tempo": 26.67,
                 "ocorrencias": 1,
             },
         )

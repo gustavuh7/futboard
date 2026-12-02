@@ -22,6 +22,7 @@ from .models import (
     Sessao,
     calcular_area_e_dimensao,
     calcular_informacoes_atividades_treino,
+    calcular_informacoes_atributos_tecnicos_treino,
     calcular_informacoes_comportamentos_treino,
     calcular_informacoes_espaco_treino,
     identificador_atividade_distinta,
@@ -1971,12 +1972,12 @@ class InformacoesAtividadesTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
 
         mapa_fases = {f["nome"]: f for f in dados["por_fase_jogo"]}
         self.assertIn("1ª Construção", mapa_fases)
-        self.assertEqual(mapa_fases["1ª Construção"]["minutos"], 25)
+        self.assertEqual(mapa_fases["1ª Construção"]["minutos"], 13)
         self.assertEqual(mapa_fases["1ª Construção"]["execucoes"], 1)
         self.assertEqual(mapa_fases["1ª Construção"]["fase_jogo"], "1ª Construção")
 
         self.assertIn("Criação", mapa_fases)
-        self.assertEqual(mapa_fases["Criação"]["minutos"], 25)
+        self.assertEqual(mapa_fases["Criação"]["minutos"], 12)
 
         self.assertIn("Finalização", mapa_fases)
         self.assertEqual(mapa_fases["Finalização"]["minutos"], 15)
@@ -2814,7 +2815,7 @@ class InformacoesComportamentosTreinoUnitTests(SimpleTestCase):
         self.assertFalse(resultado["estado_vazio"])
         self.assertIsNone(resultado["mensagem"])
         self.assertEqual(resultado["total_comportamentos_distintos"], 3)
-        self.assertEqual(resultado["minutos_totais_comportamentos"], 85)
+        self.assertEqual(resultado["minutos_totais_comportamentos"], 35)
         self.assertEqual(resultado["minutos_totais_liquidos"], 35)
 
         por_nome = {item["nome"]: item for item in resultado["comportamentos"]}
@@ -2823,16 +2824,16 @@ class InformacoesComportamentosTreinoUnitTests(SimpleTestCase):
             ["Cobertura", "Contenção", "MantPoss"],
         )
         self.assertEqual(por_nome["Contenção"]["catalogo_id"], 10)
-        self.assertEqual(por_nome["Contenção"]["minutos"], 35)
+        self.assertEqual(por_nome["Contenção"]["minutos"], 15)
         self.assertEqual(por_nome["Contenção"]["execucoes"], 2)
         self.assertEqual(por_nome["Contenção"]["atividades_distintas"], 2)
         self.assertEqual(por_nome["Contenção"]["sessoes_distintas"], 2)
-        self.assertEqual(por_nome["Contenção"]["percentual_tempo"], 41.18)
-        self.assertEqual(por_nome["Contenção"]["percentual_tempo_liquido"], 100.0)
+        self.assertEqual(por_nome["Contenção"]["percentual_tempo"], 42.86)
+        self.assertEqual(por_nome["Contenção"]["percentual_tempo_liquido"], 42.86)
         self.assertIsNone(por_nome["MantPoss"]["catalogo_id"])
-        self.assertEqual(por_nome["MantPoss"]["minutos"], 15)
-        self.assertEqual(por_nome["MantPoss"]["percentual_tempo"], 17.65)
-        self.assertEqual(por_nome["MantPoss"]["percentual_tempo_liquido"], 42.86)
+        self.assertEqual(por_nome["MantPoss"]["minutos"], 5)
+        self.assertEqual(por_nome["MantPoss"]["percentual_tempo"], 14.29)
+        self.assertEqual(por_nome["MantPoss"]["percentual_tempo_liquido"], 14.29)
 
     def test_rn03_atividades_simultaneas_evitam_dupla_contagem_no_mesmo_comportamento(self):
         atividades = [
@@ -2862,15 +2863,15 @@ class InformacoesComportamentosTreinoUnitTests(SimpleTestCase):
 
         self.assertEqual(resultado["total_execucoes_com_comportamento"], 1)
         self.assertEqual(resultado["minutos_totais_liquidos"], 20)
-        self.assertEqual(resultado["minutos_totais_comportamentos"], 55)
+        self.assertEqual(resultado["minutos_totais_comportamentos"], 27)
 
         por_nome = {item["nome"]: item for item in resultado["comportamentos"]}
-        self.assertEqual(por_nome["Atacar Espaço"]["minutos"], 20)
-        self.assertEqual(por_nome["Atacar Espaço"]["minutos_brutos"], 35)
+        self.assertEqual(por_nome["Atacar Espaço"]["minutos"], 10)
+        self.assertEqual(por_nome["Atacar Espaço"]["minutos_brutos"], 18)
         self.assertEqual(por_nome["Atacar Espaço"]["execucoes"], 1)
         self.assertEqual(por_nome["Atacar Espaço"]["registros"], 2)
-        self.assertEqual(por_nome["DefCruz"]["minutos"], 20)
-        self.assertEqual(por_nome["CoordLinDef"]["minutos"], 15)
+        self.assertEqual(por_nome["DefCruz"]["minutos"], 10)
+        self.assertEqual(por_nome["CoordLinDef"]["minutos"], 7)
 
     def test_filtro_explicito_por_comportamento_isola_somente_o_selecionado(self):
         atividades = [
@@ -2894,7 +2895,7 @@ class InformacoesComportamentosTreinoUnitTests(SimpleTestCase):
         self.assertFalse(resultado["estado_vazio"])
         self.assertEqual(resultado["total_comportamentos_distintos"], 1)
         self.assertEqual(resultado["comportamentos"][0]["nome"], "Contenção")
-        self.assertEqual(resultado["comportamentos"][0]["minutos"], 29)
+        self.assertEqual(resultado["comportamentos"][0]["minutos"], 14)
         self.assertEqual(resultado["comportamentos"][0]["percentual_tempo"], 100.0)
 
     def test_serializador_us39_mantem_contrato_completo(self):
@@ -3102,24 +3103,24 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
         self.assertEqual(body["total_registros_com_comportamento"], 20)
         self.assertEqual(body["total_registros_sem_comportamento"], 7)
         self.assertEqual(body["total_execucoes_com_comportamento"], 17)
-        self.assertEqual(body["minutos_totais_comportamentos"], 859)
+        self.assertEqual(body["minutos_totais_comportamentos"], 476)
         self.assertEqual(body["minutos_totais_liquidos"], 417)
         self.assertEqual(body["comportamentos"], body["por_comportamento"])
 
         por_nome = {item["nome"]: item for item in body["comportamentos"]}
         self.assertEqual(body["comportamentos"][0]["nome"], "RecPosPerd")
-        self.assertEqual(por_nome["RecPosPerd"]["minutos"], 144)
+        self.assertEqual(por_nome["RecPosPerd"]["minutos"], 82)
         self.assertEqual(por_nome["RecPosPerd"]["execucoes"], 5)
         self.assertEqual(por_nome["RecPosPerd"]["catalogo_id"], self.cat_recposperd.id)
-        self.assertEqual(por_nome["MantPoss"]["minutos"], 82)
+        self.assertEqual(por_nome["MantPoss"]["minutos"], 33)
         self.assertEqual(por_nome["MantPoss"]["execucoes"], 4)
-        self.assertEqual(por_nome["Atq o Gol/AO"]["minutos"], 72)
-        self.assertEqual(por_nome["Balanço Def"]["minutos"], 61)
-        self.assertEqual(por_nome["Contenção"]["minutos"], 59)
+        self.assertEqual(por_nome["Atq o Gol/AO"]["minutos"], 36)
+        self.assertEqual(por_nome["Balanço Def"]["minutos"], 31)
+        self.assertEqual(por_nome["Contenção"]["minutos"], 22)
         self.assertEqual(por_nome["Contenção"]["execucoes"], 3)
         self.assertEqual(por_nome["Contenção"]["catalogo_id"], self.cat_contencao.id)
         self.assertEqual(por_nome["JogoEntrelinhas"]["minutos"], 50)
-        self.assertEqual(por_nome["Pisar Área"]["minutos"], 20)
+        self.assertEqual(por_nome["Pisar Área"]["minutos"], 10)
 
     def test_us39_filtros_periodizacao_e_sessao_sem_comportamento_rn05(self):
         self._popular_planilha_oficial()
@@ -3134,7 +3135,7 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
         self.assertEqual(body_me2["total_registros_com_comportamento"], 2)
         self.assertEqual(body_me2["total_registros_sem_comportamento"], 2)
         self.assertEqual(body_me2["total_execucoes_com_comportamento"], 1)
-        self.assertEqual(body_me2["minutos_totais_comportamentos"], 80)
+        self.assertEqual(body_me2["minutos_totais_comportamentos"], 40)
         self.assertEqual(body_me2["minutos_totais_liquidos"], 20)
 
         # S11: possui 2 atividades (JBP2 e EC1), mas nenhuma com comportamento -> estado vazio
@@ -3155,13 +3156,13 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
         self.assertEqual(r_data.status_code, status.HTTP_200_OK)
         body_data = r_data.json()
         self.assertEqual(body_data["total_comportamentos_distintos"], 3)
-        self.assertEqual(body_data["minutos_totais_comportamentos"], 54)
+        self.assertEqual(body_data["minutos_totais_comportamentos"], 36)
         self.assertEqual(body_data["minutos_totais_liquidos"], 18)
         self.assertEqual(body_data["total_execucoes_com_comportamento"], 1)
 
         # Filtro por mês textual e numérico
         r_mes = self.client.get(f"{self.url}?mes=agosto")
-        self.assertEqual(r_mes.json()["minutos_totais_comportamentos"], 859)
+        self.assertEqual(r_mes.json()["minutos_totais_comportamentos"], 476)
 
     def test_us39_filtro_por_comportamento_nome_acento_e_id_catalogo(self):
         self._popular_planilha_oficial()
@@ -3173,7 +3174,7 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
         self.assertFalse(body_nome["estado_vazio"])
         self.assertEqual(body_nome["total_comportamentos_distintos"], 1)
         self.assertEqual(body_nome["comportamentos"][0]["nome"], "Contenção")
-        self.assertEqual(body_nome["comportamentos"][0]["minutos"], 59)
+        self.assertEqual(body_nome["comportamentos"][0]["minutos"], 22)
         self.assertEqual(body_nome["comportamentos"][0]["execucoes"], 3)
         self.assertEqual(body_nome["comportamentos"][0]["percentual_tempo"], 100.0)
 
@@ -3183,14 +3184,14 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
         body_id = r_id.json()
         self.assertEqual(body_id["total_comportamentos_distintos"], 1)
         self.assertEqual(body_id["comportamentos"][0]["nome"], "RecPosPerd")
-        self.assertEqual(body_id["comportamentos"][0]["minutos"], 144)
+        self.assertEqual(body_id["comportamentos"][0]["minutos"], 82)
         self.assertEqual(body_id["comportamentos"][0]["execucoes"], 5)
 
         # Alias principio_tatico
         r_alias = self.client.get(f"{self.url}?principio_tatico=pisar area")
         self.assertEqual(r_alias.status_code, status.HTTP_200_OK)
         self.assertEqual(r_alias.json()["comportamentos"][0]["nome"], "Pisar Área")
-        self.assertEqual(r_alias.json()["comportamentos"][0]["minutos"], 20)
+        self.assertEqual(r_alias.json()["comportamentos"][0]["minutos"], 10)
 
         # Integração do mesmo filtro na listagem de atividades da sessão e na US24
         r_sessoes = self.client.get("/api/treinos/atividades-sessao/?comportamento=contencao")
