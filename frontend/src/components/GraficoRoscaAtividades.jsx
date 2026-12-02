@@ -22,13 +22,10 @@ export default function GraficoRoscaAtividades({
 }) {
   const [itemHover, setItemHover] = useState(null);
 
-  // Ordena por minutos decrescente
-  const itensOrdenados = [...atividades].sort((a, b) => b.minutos - a.minutos);
-
-  // Considera os itens principais para o gráfico e agrupa excedentes se houver muitos
-  const MAX_FATIAS = 7;
-  const fatiasPrincipais = itensOrdenados.slice(0, MAX_FATIAS);
-  const excedentes = itensOrdenados.slice(MAX_FATIAS);
+  // Ordena por minutos decrescente e exibe todas as atividades (sem agrupar em "Outras")
+  const itensOrdenados = [...atividades]
+    .filter((item) => item && (Number(item.minutos) || 0) > 0)
+    .sort((a, b) => (b.minutos || 0) - (a.minutos || 0));
 
   const totalMinutosCalculado =
     minutosTotais > 0
@@ -49,31 +46,19 @@ export default function GraficoRoscaAtividades({
       maximumFractionDigits: 1,
     })}%`;
 
-  // Monta lista de fatias com percentuais e ângulos
+  // Monta lista de fatias com percentuais e ângulos para todas as atividades
   const fatias = [];
   if (totalMinutosCalculado > 0) {
-    fatiasPrincipais.forEach((item, index) => {
+    itensOrdenados.forEach((item, index) => {
       const perc = (item.minutos / totalMinutosCalculado) * 100;
       fatias.push({
-        id: item.codigo || item.nome || index,
+        id: `${item.codigo || item.nome || "atv"}-${index}`,
         rotulo: item.atividade_ssp || item.nome || `Atividade ${index + 1}`,
         minutos: item.minutos,
         percentual: perc,
         cor: CORES_PALETA[index % CORES_PALETA.length],
       });
     });
-
-    if (excedentes.length > 0) {
-      const somaMin = excedentes.reduce((acc, atv) => acc + (atv.minutos || 0), 0);
-      const perc = (somaMin / totalMinutosCalculado) * 100;
-      fatias.push({
-        id: "outros",
-        rotulo: `Outras (${excedentes.length})`,
-        minutos: somaMin,
-        percentual: perc,
-        cor: "#D9D6CB",
-      });
-    }
   }
 
   // Geometria da Rosca SVG
@@ -85,7 +70,10 @@ export default function GraficoRoscaAtividades({
   let anguloAcumulado = -Math.PI / 2; // Começa no topo (12h)
 
   const arcos = fatias.map((fatia) => {
-    const anguloFatia = (fatia.percentual / 100) * 2 * Math.PI;
+    const anguloFatia = Math.min(
+      (fatia.percentual / 100) * 2 * Math.PI,
+      2 * Math.PI - 0.0001
+    );
     const anguloInicio = anguloAcumulado;
     const anguloFim = anguloAcumulado + anguloFatia;
     anguloAcumulado = anguloFim;
@@ -127,8 +115,8 @@ export default function GraficoRoscaAtividades({
   });
 
   return (
-    <div className="fb-card flex h-full flex-col justify-between rounded-2xl border border-[#E4DFD2] bg-white p-5 shadow-2xs">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="fb-card flex h-full flex-col justify-between rounded-2xl border border-[#E4DFD2] bg-white p-4 sm:p-5 shadow-2xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8A8D80]">
           Volume de Tempo por Atividade
         </span>
@@ -151,14 +139,14 @@ export default function GraficoRoscaAtividades({
           </p>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-between gap-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-center gap-5 md:flex-row md:items-center">
           {/* Gráfico Donut em SVG */}
-          <div className="relative flex shrink-0 items-center justify-center">
+          <div className="relative flex w-full max-w-[230px] shrink-0 items-center justify-center sm:max-w-[250px]">
             <svg
               width="270"
               height="270"
               viewBox="0 0 270 270"
-              className="overflow-visible select-none"
+              className="h-auto w-full overflow-visible select-none"
             >
               <g>
                 {arcos.map((arco) => {
@@ -211,8 +199,8 @@ export default function GraficoRoscaAtividades({
             </svg>
           </div>
 
-          {/* Legenda Lateral com Código, Nome, Minutos e % */}
-          <div className="flex w-full flex-col gap-2 sm:max-w-[210px]">
+          {/* Legenda Lateral com Nome completo, Minutos e % */}
+          <div className="flex max-h-[260px] w-full min-w-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
             {fatias.map((fatia) => {
               const isHovered = itemHover?.id === fatia.id;
               return (
@@ -220,22 +208,22 @@ export default function GraficoRoscaAtividades({
                   key={fatia.id}
                   onMouseEnter={() => setItemHover(fatia)}
                   onMouseLeave={() => setItemHover(null)}
-                  className={`flex cursor-pointer items-center justify-between rounded-lg px-2 py-1 transition ${
+                  className={`flex cursor-pointer items-start justify-between gap-2 rounded-lg px-2 py-1.5 transition ${
                     isHovered ? "bg-[#F5F2EA]" : "hover:bg-[#F5F2EA]/60"
                   }`}
                   title={`${fatia.rotulo} - ${fatia.minutos} min`}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: fatia.cor }}
                     />
-                    <span className="truncate text-xs font-medium text-[#10281E]">
+                    <span className="break-words text-xs font-medium leading-snug text-[#10281E]">
                       {fatia.rotulo}
                     </span>
                   </div>
 
-                  <span className="ml-2 shrink-0 font-mono text-[11px] text-[#8A8D80]">
+                  <span className="shrink-0 whitespace-nowrap font-mono text-[11px] leading-snug text-[#8A8D80]">
                     {exibirPercentual
                       ? formatarPercentual(fatia.minutos)
                       : `${fatia.minutos} (${formatarPercentual(fatia.minutos)})`}
