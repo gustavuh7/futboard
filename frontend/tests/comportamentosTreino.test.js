@@ -69,7 +69,7 @@ test("Cenário 2 (Resultado Vazio): sessões sem nenhum comportamento associado 
   assert.deepEqual(resultado.comportamentos, []);
 });
 
-test("Cenário 1: distribui a duração entre múltiplos comportamentos sem duplicar o tempo total", () => {
+test("Cenário 1 e RN39: cada comportamento recebe o tempo integral da atividade enquanto minutos_totais_liquidos preserva o total sem duplicar", () => {
   // Atividade única de 20 minutos com 3 comportamentos: Cobertura, Contenção, Reação pós-perda
   const sessoes = [
     {
@@ -93,19 +93,15 @@ test("Cenário 1: distribui a duração entre múltiplos comportamentos sem dupl
   assert.equal(resultado.estado_vazio, false);
   assert.equal(resultado.mensagem, null);
   assert.equal(resultado.total_comportamentos_distintos, 3);
-  // Soma distribuída preserva exatamente os 20 minutos da atividade
-  assert.equal(resultado.minutos_totais_comportamentos, 20);
-  // RN03: tempo líquido da sessão/atividade é 20 minutos
+  // Cada comportamento recebe os 20 minutos da atividade
+  assert.equal(resultado.minutos_totais_comportamentos, 60);
+  // Tempo total exibido no gráfico (líquido) permanece 20 minutos sem duplicação
   assert.equal(resultado.minutos_totais_liquidos, 20);
 
-  const mapa = Object.fromEntries(
-    resultado.comportamentos.map((c) => [c.nome, c])
-  );
-  assert.equal(mapa["Cobertura"].minutos, 7);
-  assert.equal(mapa["Contenção"].minutos, 7);
-  assert.equal(mapa["Reação pós-perda"].minutos, 6);
   for (const comp of resultado.comportamentos) {
+    assert.equal(comp.minutos, 20);
     assert.equal(comp.execucoes, 1);
+    assert.equal(comp.percentual_tempo, 100.0);
   }
 });
 
@@ -152,17 +148,17 @@ test("Cenário 1: ordena comportamentos em ordem decrescente de minutagem", () =
 
   assert.equal(resultado.estado_vazio, false);
   assert.equal(resultado.total_comportamentos_distintos, 3);
-  // 30 min -> Amplitude (15) + Quebrar Linha (15)
-  // 15 min -> Amplitude (8) + Abrir o Campo (7)
-  // Amplitude = 15 + 8 = 23 min | Quebrar Linha = 15 min | Abrir o Campo = 7 min
+  // Amplitude = 30 + 15 = 45 min
+  // Quebrar Linha = 30 min
+  // Abrir o Campo = 15 min
   assert.equal(resultado.comportamentos[0].nome, "Amplitude");
-  assert.equal(resultado.comportamentos[0].minutos, 23);
+  assert.equal(resultado.comportamentos[0].minutos, 45);
 
   assert.equal(resultado.comportamentos[1].nome, "Quebrar Linha");
-  assert.equal(resultado.comportamentos[1].minutos, 15);
+  assert.equal(resultado.comportamentos[1].minutos, 30);
 
   assert.equal(resultado.comportamentos[2].nome, "Abrir o Campo");
-  assert.equal(resultado.comportamentos[2].minutos, 7);
+  assert.equal(resultado.comportamentos[2].minutos, 15);
 });
 
 test("RN03: simultaneidade calcula tempo líquido considerando o maior tempo da mesma ordem", () => {

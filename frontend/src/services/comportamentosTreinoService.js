@@ -174,10 +174,7 @@ export function calcularDadosComportamentosLocais(
         comportamentosUnicos.push({ chaveNormalizada, nome });
       }
 
-      for (const { item: { chaveNormalizada, nome }, minutos: tempoComp } of distribuirTempoClassificacoes(
-        tempo,
-        comportamentosUnicos
-      )) {
+      for (const { chaveNormalizada, nome } of comportamentosUnicos) {
         if (!agrupado[chaveNormalizada]) {
           agrupado[chaveNormalizada] = {
             id: `comp-${chaveNormalizada.replace(/\s+/g, "-")}`,
@@ -189,8 +186,8 @@ export function calcularDadosComportamentosLocais(
         }
 
         const dadosComp = agrupado[chaveNormalizada];
-        if (!(chaveOrdem in dadosComp.tempos_ordem) || tempoComp > dadosComp.tempos_ordem[chaveOrdem]) {
-          dadosComp.tempos_ordem[chaveOrdem] = tempoComp;
+        if (!(chaveOrdem in dadosComp.tempos_ordem) || tempo > dadosComp.tempos_ordem[chaveOrdem]) {
+          dadosComp.tempos_ordem[chaveOrdem] = tempo;
         }
         dadosComp.execucoes += 1;
       }
