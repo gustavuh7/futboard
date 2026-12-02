@@ -75,8 +75,8 @@ export default function GraficoBarrasComportamentosTreino({
     return a.nome.localeCompare(b.nome, "pt-BR");
   });
 
-  // Limita até 12 comportamentos para manter nitidez visual no gráfico
-  const itensExibidos = itensOrdenados.slice(0, 12);
+  // Exibe todos os comportamentos ordenados
+  const itensExibidos = itensOrdenados;
 
   const totalMinutos = itensExibidos.reduce(
     (acc, item) => acc + (item.minutos || 0),
@@ -110,11 +110,14 @@ export default function GraficoBarrasComportamentosTreino({
     ? Math.ceil(maiorValor / 10) * 10
     : maiorValor;
 
-  // Dimensões do gráfico SVG (460x270, padrão de todos os gráficos horizontais do FutBoard)
+  // Dimensões do gráfico SVG (expande verticalmente se houver muitos itens)
   const svgWidth = 460;
-  const svgHeight = 270;
   const marginTop = 20;
   const marginBottom = 30;
+  const svgHeight = Math.max(
+    270,
+    itensComPercentual.length * 26 + marginTop + marginBottom
+  );
   const marginLeft = 104; // Espaço para os rótulos dos comportamentos no eixo Y
   const marginRight = 54; // Espaço para o tempo em minutos ou % à direita das barras
 
@@ -222,12 +225,12 @@ export default function GraficoBarrasComportamentosTreino({
           <p className="mt-3 text-xs text-[#8A8D80]">{mensagemVazio}</p>
         </div>
       ) : (
-        <div className="relative flex w-full justify-center overflow-x-auto select-none">
+        <div className="relative max-h-[280px] w-full overflow-x-auto overflow-y-auto select-none">
           <svg
             width="100%"
-            height="100%"
+            height={svgHeight}
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="max-h-[280px] w-full"
+            className="w-full"
             preserveAspectRatio="xMidYMid meet"
             role="img"
             aria-label={titulo}

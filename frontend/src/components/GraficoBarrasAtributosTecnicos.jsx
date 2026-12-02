@@ -66,8 +66,8 @@ export default function GraficoBarrasAtributosTecnicos({
         })
         .filter(Boolean);
 
-  // Limita até 12 atributos para manter nitidez visual no SVG
-  const itensExibidos = itensNormalizados.slice(0, 12);
+  // Exibe todos os atributos ordenados
+  const itensExibidos = itensNormalizados;
 
   const totalMinutos = itensExibidos.reduce(
     (acc, item) => acc + (item.minutos || 0),
@@ -89,11 +89,14 @@ export default function GraficoBarrasAtributosTecnicos({
     ? Math.ceil(maiorValor / 10) * 10
     : maiorValor;
 
-  // Dimensões do gráfico SVG (mesma proporção e tamanho de GraficoBarrasHorizontaisAtividades e GraficoBarrasFasesJogo)
+  // Dimensões do gráfico SVG (expande verticalmente se houver muitos itens)
   const svgWidth = 460;
-  const svgHeight = 270;
   const marginTop = 20;
   const marginBottom = 30;
+  const svgHeight = Math.max(
+    270,
+    itensExibidos.length * 26 + marginTop + marginBottom
+  );
   const marginLeft = 104; // Espaço para os rótulos dos atributos técnicos no eixo Y
   const marginRight = 54; // Espaço para o tempo em minutos ou % à direita das barras
 
@@ -199,12 +202,12 @@ export default function GraficoBarrasAtributosTecnicos({
           <p className="mt-3 text-xs text-[#8A8D80]">{mensagemVazio}</p>
         </div>
       ) : (
-        <div className="relative flex w-full justify-center overflow-x-auto select-none">
+        <div className="relative max-h-[280px] w-full overflow-x-auto overflow-y-auto select-none">
           <svg
             width="100%"
-            height="100%"
+            height={svgHeight}
             viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-            className="max-h-[280px] w-full"
+            className="w-full"
             preserveAspectRatio="xMidYMid meet"
             role="img"
             aria-label={titulo}
