@@ -47,7 +47,10 @@ export default function GraficoBarrasComportamentosTreino({
               : 0;
 
           const percentualTempo = Number(
-            item.percentual_tempo ?? item.percentual ?? 0
+            item.percentual_tempo_liquido ??
+              item.percentual_tempo ??
+              item.percentual ??
+              0
           );
           const execucoes = Number(item.execucoes ?? item.ocorrencias ?? 1);
 
