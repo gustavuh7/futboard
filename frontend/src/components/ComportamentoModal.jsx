@@ -10,25 +10,34 @@ export default function ComportamentoModal({
 }) {
   const isEditing = Boolean(initialData);
 
-  // No cadastro (US10) é possível informar vários nomes de uma vez
-  const [nomes, setNomes] = useState([initialData?.nome || ""]);
+  // No cadastro (US10) é possível informar vários princípios táticos de uma vez
+  const [itens, setItens] = useState([
+    {
+      nome: initialData?.nome || "",
+      descricao: initialData?.descricao || "",
+    },
+  ]);
   const [errosCampos, setErrosCampos] = useState({});
   const [erro, setErro] = useState("");
 
   if (!isOpen) return null;
 
-  const alterarNome = (indice, valor) => {
-    setNomes((prev) => prev.map((nome, i) => (i === indice ? valor : nome)));
-    setErrosCampos((prev) => ({ ...prev, [indice]: "" }));
+  const alterarCampo = (indice, campo, valor) => {
+    setItens((prev) =>
+      prev.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)),
+    );
+    if (campo === "nome") {
+      setErrosCampos((prev) => ({ ...prev, [indice]: "" }));
+    }
     setErro("");
   };
 
   const adicionarCampo = () => {
-    setNomes((prev) => [...prev, ""]);
+    setItens((prev) => [...prev, { nome: "", descricao: "" }]);
   };
 
   const removerCampo = (indice) => {
-    setNomes((prev) => prev.filter((_, i) => i !== indice));
+    setItens((prev) => prev.filter((_, i) => i !== indice));
     setErrosCampos({});
   };
 
@@ -39,8 +48,8 @@ export default function ComportamentoModal({
     const novosErros = {};
     const vistos = new Map();
 
-    nomes.forEach((nome, indice) => {
-      const nomeNormalizado = normalizarNome(nome);
+    itens.forEach((item, indice) => {
+      const nomeNormalizado = normalizarNome(item.nome);
       if (!nomeNormalizado) {
         novosErros[indice] = "O nome do princípio tático é obrigatório.";
         return;
@@ -61,11 +70,21 @@ export default function ComportamentoModal({
     }
 
     try {
-      const errosApi = await onSave(nomes.map(normalizarNome));
+      const errosApi = await onSave(
+        itens.map((item) => ({
+          nome: normalizarNome(item.nome),
+          descricao: item.descricao.trim(),
+        })),
+      );
 
-      // Mantém no formulário apenas os nomes que não puderam ser salvos
+      // Mantém no formulário apenas os itens que não puderam ser salvos
       if (errosApi && errosApi.length > 0) {
-        setNomes(errosApi.map((item) => item.nome));
+        setItens(
+          errosApi.map((item) => ({
+            nome: item.nome,
+            descricao: item.descricao || "",
+          })),
+        );
         setErrosCampos(
           Object.fromEntries(errosApi.map((item, i) => [i, item.mensagem])),
         );
@@ -141,64 +160,92 @@ export default function ComportamentoModal({
             </div>
           )}
 
-          {nomes.map((nome, indice) => (
-            <div key={indice}>
-              <label
-                htmlFor={`comportamento-nome-${indice}`}
-                className="mb-1.5 block text-xs font-medium text-[#10281E]"
-              >
-                Nome <span className="span">*</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  id={`comportamento-nome-${indice}`}
-                  type="text"
-                  value={nome}
-                  maxLength={200}
-                  onChange={(e) => alterarNome(indice, e.target.value)}
-                  placeholder="Ex.: Contenção"
-                  aria-invalid={Boolean(errosCampos[indice])}
-                  aria-describedby={
-                    errosCampos[indice]
-                      ? `comportamento-erro-${indice}`
-                      : undefined
-                  }
-                  className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-2 focus:ring-[#C6E96B]/50 ${
-                    errosCampos[indice] ? "border-red-200" : "border-[#E4DFD2]"
-                  }`}
-                />
-                {!isEditing && nomes.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removerCampo(indice)}
-                    className="shrink-0 rounded-full p-2 text-[#8A8D80] transition hover:bg-[#F5F2EA] hover:text-[#10281E]"
-                    aria-label={`Remover campo ${indice + 1}`}
-                  >
-                    <svg
-                      className="h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
+          {itens.map((item, indice) => (
+            <div
+              key={indice}
+              className={
+                itens.length > 1
+                  ? "space-y-3 rounded-xl border border-[#E4DFD2]/80 bg-[#F5F2EA]/30 p-3.5"
+                  : "space-y-3"
+              }
+            >
+              <div>
+                <label
+                  htmlFor={`comportamento-nome-${indice}`}
+                  className="mb-1.5 block text-xs font-medium text-[#10281E]"
+                >
+                  Nome <span className="span">*</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id={`comportamento-nome-${indice}`}
+                    type="text"
+                    value={item.nome}
+                    maxLength={200}
+                    onChange={(e) => alterarCampo(indice, "nome", e.target.value)}
+                    placeholder="Ex.: Contenção"
+                    aria-invalid={Boolean(errosCampos[indice])}
+                    aria-describedby={
+                      errosCampos[indice]
+                        ? `comportamento-erro-${indice}`
+                        : undefined
+                    }
+                    className={`w-full rounded-xl border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-2 focus:ring-[#C6E96B]/50 ${
+                      errosCampos[indice] ? "border-red-200" : "border-[#E4DFD2]"
+                    }`}
+                  />
+                  {!isEditing && itens.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removerCampo(indice)}
+                      className="shrink-0 rounded-full p-2 text-[#8A8D80] transition hover:bg-[#F5F2EA] hover:text-[#10281E]"
+                      aria-label={`Remover campo ${indice + 1}`}
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
+                      <svg
+                        className="h-4 w-4"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+                {errosCampos[indice] && (
+                  <p
+                    id={`comportamento-erro-${indice}`}
+                    role="alert"
+                    className="mt-1.5 text-[11px] font-medium text-red-700"
+                  >
+                    {errosCampos[indice]}
+                  </p>
                 )}
               </div>
-              {errosCampos[indice] && (
-                <p
-                  id={`comportamento-erro-${indice}`}
-                  role="alert"
-                  className="mt-1.5 text-[11px] font-medium text-red-700"
+
+              <div>
+                <label
+                  htmlFor={`comportamento-descricao-${indice}`}
+                  className="mb-1.5 block text-xs font-medium text-[#10281E]"
                 >
-                  {errosCampos[indice]}
-                </p>
-              )}
+                  Descrição
+                </label>
+                <textarea
+                  id={`comportamento-descricao-${indice}`}
+                  rows={3}
+                  value={item.descricao}
+                  onChange={(e) =>
+                    alterarCampo(indice, "descricao", e.target.value)
+                  }
+                  placeholder="Explique o que este princípio tático representa e qual é sua finalidade..."
+                  className="w-full resize-y rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-2 focus:ring-[#C6E96B]/50"
+                />
+              </div>
             </div>
           ))}
 
@@ -245,7 +292,7 @@ export default function ComportamentoModal({
               <span>
                 {isEditing
                   ? "Salvar alterações"
-                  : nomes.length > 1
+                  : itens.length > 1
                     ? "Criar princípios táticos"
                     : "Criar princípio tático"}
               </span>

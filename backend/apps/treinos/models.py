@@ -121,6 +121,7 @@ def normalizar_nome_comportamento(nome):
 
 class ComportamentoTatico(models.Model):
     nome = models.CharField(max_length=200)
+    descricao = models.TextField(blank=True, default="")
 
     nome_normalizado = models.CharField(
         max_length=200,
@@ -141,6 +142,7 @@ class ComportamentoTatico(models.Model):
         super().clean()
 
         self.nome = " ".join((self.nome or "").split())
+        self.descricao = (self.descricao or "").strip()
 
         if not self.nome:
             raise ValidationError({

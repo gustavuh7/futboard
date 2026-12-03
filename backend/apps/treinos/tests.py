@@ -334,6 +334,38 @@ class ComportamentoTaticoAPITest(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(comportamento.nome, "Amplitude Ofensiva")
 
+    def test_cadastrar_e_editar_comportamento_com_descricao(self):
+        create_resp = self.client.post(
+            self.url,
+            {
+                "nome": "Contenção",
+                "descricao": "  Atrasar o avanço do portador da bola.  ",
+            },
+            format="json",
+        )
+        self.assertEqual(create_resp.status_code, 201)
+        body = create_resp.json()
+        self.assertEqual(body["descricao"], "Atrasar o avanço do portador da bola.")
+
+        comp_id = body["id"]
+        patch_resp = self.client.patch(
+            f"{self.url}{comp_id}/",
+            {"descricao": "Direcionar o adversário para a linha lateral."},
+            format="json",
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(
+            patch_resp.json()["descricao"],
+            "Direcionar o adversário para a linha lateral.",
+        )
+
+        get_resp = self.client.get(f"{self.url}{comp_id}/")
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertEqual(
+            get_resp.json()["descricao"],
+            "Direcionar o adversário para a linha lateral.",
+        )
+
     def test_impedir_duplicidade_na_edicao(self):
         ComportamentoTatico.objects.create(nome="Cobertura")
 

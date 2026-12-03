@@ -57,15 +57,18 @@ export default function ComportamentosPage({ onSelectNav }) {
   };
 
   const extrairMensagemErro = (erro, mensagemPadrao) =>
-    erro.response?.data?.nome?.[0] || erro.response?.data?.detail || mensagemPadrao;
+    erro.response?.data?.nome?.[0] ||
+    erro.response?.data?.descricao?.[0] ||
+    erro.response?.data?.detail ||
+    mensagemPadrao;
 
-  const salvarComportamento = async (nomes) => {
+  const salvarComportamento = async (itens) => {
     if (comportamentoEditando) {
       // US11 - Editar princípio tático
       try {
         const resposta = await api.patch(
           `/treinos/comportamentos/${comportamentoEditando.id}/`,
-          { nome: nomes[0] },
+          { nome: itens[0].nome, descricao: itens[0].descricao },
         );
         setComportamentos((prev) =>
           ordenarPorNome(
@@ -89,16 +92,20 @@ export default function ComportamentosPage({ onSelectNav }) {
     const criados = [];
     const falhas = [];
 
-    for (const nome of nomes) {
+    for (const item of itens) {
       try {
-        const resposta = await api.post("/treinos/comportamentos/", { nome });
+        const resposta = await api.post("/treinos/comportamentos/", {
+          nome: item.nome,
+          descricao: item.descricao,
+        });
         criados.push(resposta.data);
       } catch (erro) {
         if (!erro.response) {
           throw new Error("Não foi possível salvar o princípio tático.");
         }
         falhas.push({
-          nome,
+          nome: item.nome,
+          descricao: item.descricao,
           mensagem: extrairMensagemErro(erro, "Não foi possível salvar este nome."),
         });
       }

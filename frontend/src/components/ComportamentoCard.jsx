@@ -34,6 +34,11 @@ export default function ComportamentoCard({
           <span className="font-mono text-[10px] uppercase tracking-wider text-[#8A8D80]">
             PRINCÍPIO TÁTICO
           </span>
+          {comportamento.descricao && (
+            <p className="mt-1.5 whitespace-pre-line break-words text-xs leading-relaxed text-[#5C6052]">
+              {comportamento.descricao}
+            </p>
+          )}
         </div>
 
         <button

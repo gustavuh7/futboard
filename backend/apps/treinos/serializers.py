@@ -90,10 +90,15 @@ class SessaoSerializer(serializers.ModelSerializer):
         return attrs
 
 class ComportamentoTaticoSerializer(serializers.ModelSerializer):
+    descricao = serializers.CharField(required=False, allow_blank=True, default="")
+
     class Meta:
         model = ComportamentoTatico
-        fields = ["id", "nome"]
+        fields = ["id", "nome", "descricao"]
         read_only_fields = ["id"]
+
+    def validate_descricao(self, value):
+        return (value or "").strip()
 
     def validate_nome(self, value):
         nome = " ".join(value.split())
