@@ -177,7 +177,7 @@ class ComportamentoTaticoCadastroUnitTests(SimpleTestCase):
         item = ComportamentoTatico(id=7, nome="Pressão Pós-Perda")
         self.assertEqual(
             ComportamentoTaticoSerializer(item).data,
-            {"id": 7, "nome": "Pressão Pós-Perda"},
+            {"id": 7, "nome": "Pressão Pós-Perda", "descricao": ""},
         )
 
     def test_us10_unitario_cenario2_normalizacao_identifica_nomes_duplicados_equivalentes(self):
@@ -645,7 +645,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         body = response.json()
-        self.assertEqual(body["codigo"], "DP1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertIsNone(body["area_por_jogador"])
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
         self.assertEqual(body["atributos_tecnicos"], ["DomOrient"])
@@ -673,7 +673,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         body = response.json()
-        self.assertEqual(body["codigo"], "DPD1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertEqual(body["fases_jogo"], ["1ª Construção", "2ª Construção"])
         self.assertEqual(body["comportamentos"], ["CoordLinDef", "DefCruz"])
         self.assertEqual(len(body["atributos_tecnicos"]), 3)
@@ -715,7 +715,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         body = response.json()
-        self.assertEqual(body["codigo"], "CF1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertEqual(body["nome"], "G2XG | Rodízio 30s")
         self.assertEqual(body["atividade_ssp"], "G2XG | Rodízio 30s")
         self.assertEqual(body["tipo_ssp"], "Competitivo")
@@ -998,7 +998,7 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
-        self.assertEqual(data["codigo"], "JC1")
+        self.assertEqual(data["codigo"], "ATV2")
         self.assertEqual(data["nome"], "RecPosPerd")
         self.assertEqual(data["tipologia"], "Jogo Condicionante")
         self.assertAlmostEqual(data["area_por_jogador"], 50 * 50 / 18)
@@ -1016,7 +1016,7 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
-        self.assertEqual(data["codigo"], "DP1")
+        self.assertEqual(data["codigo"], "ATV3")
         self.assertEqual(data["orientacao"], "PDI")
         self.assertIsNone(data["area_por_jogador"])
         self.assertEqual(data["dimensao_espaco"], "Não Definido")
