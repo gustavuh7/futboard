@@ -700,12 +700,14 @@ export default function DashboardPage({ onSelectNav }) {
     momento_jogo: "",
     fase_jogo: "",
     principio_tatico: "",
+    atributo_tecnico: "",
   });
   const [tipologiasCatalogo, setTipologiasCatalogo] = useState([]);
   const [dimensoesCatalogo, setDimensoesCatalogo] = useState([]);
   const [momentosCatalogo, setMomentosCatalogo] = useState([]);
   const [fasesCatalogo, setFasesCatalogo] = useState([]);
   const [principiosCatalogo, setPrincipiosCatalogo] = useState([]);
+  const [atributosCatalogo, setAtributosCatalogo] = useState([]);
 
   const [carregando, setCarregando] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -740,6 +742,7 @@ export default function DashboardPage({ onSelectNav }) {
         respMicro,
         respSessoes,
         respPrincipios,
+        respAtributos,
         respAtvSessao,
         respBiblioteca,
       ] = await Promise.all([
@@ -748,6 +751,7 @@ export default function DashboardPage({ onSelectNav }) {
         api.get("/ciclos/microciclos/").catch(() => ({ data: [] })),
         api.get("/treinos/sessoes/").catch(() => ({ data: [] })),
         api.get("/treinos/comportamentos/").catch(() => ({ data: [] })),
+        api.get("/treinos/atributos-tecnicos/").catch(() => ({ data: [] })),
         api.get("/treinos/atividades-sessao/").catch(() => ({ data: [] })),
         api.get("/treinos/biblioteca/").catch(() => ({ data: [] })),
       ]);
@@ -767,12 +771,21 @@ export default function DashboardPage({ onSelectNav }) {
       const setMomentos = new Set();
       const setFases = new Set();
       const setPrincipios = new Set();
+      const setAtributos = new Set();
 
       if (Array.isArray(respPrincipios.data)) {
         respPrincipios.data.forEach((item) => {
           const nome =
             typeof item === "string" ? item.trim() : (item?.nome || "").trim();
           if (nome) setPrincipios.add(nome);
+        });
+      }
+
+      if (Array.isArray(respAtributos.data)) {
+        respAtributos.data.forEach((item) => {
+          const nome =
+            typeof item === "string" ? item.trim() : (item?.nome || "").trim();
+          if (nome) setAtributos.add(nome);
         });
       }
 
@@ -829,6 +842,16 @@ export default function DashboardPage({ onSelectNav }) {
             if (texto) setPrincipios.add(texto);
           });
         }
+
+        if (Array.isArray(atv.atributos_tecnicos)) {
+          atv.atributos_tecnicos.forEach((a) => {
+            const texto =
+              typeof a === "object" && a !== null
+                ? String(a.nome || "").trim()
+                : String(a || "").trim();
+            if (texto) setAtributos.add(texto);
+          });
+        }
       });
 
       setTipologiasCatalogo(
@@ -847,6 +870,9 @@ export default function DashboardPage({ onSelectNav }) {
       );
       setPrincipiosCatalogo(
         Array.from(setPrincipios).sort((a, b) => a.localeCompare(b, "pt-BR"))
+      );
+      setAtributosCatalogo(
+        Array.from(setAtributos).sort((a, b) => a.localeCompare(b, "pt-BR"))
       );
     } catch (err) {
       console.warn("Não foi possível carregar os filtros do banco:", err);
@@ -989,6 +1015,9 @@ export default function DashboardPage({ onSelectNav }) {
     }
     if (filtrosComparativos.principio_tatico) {
       params.principio_tatico = filtrosComparativos.principio_tatico;
+    }
+    if (filtrosComparativos.atributo_tecnico) {
+      params.atributo_tecnico = filtrosComparativos.atributo_tecnico;
     }
 
     try {
@@ -1240,6 +1269,7 @@ export default function DashboardPage({ onSelectNav }) {
       momento_jogo: "",
       fase_jogo: "",
       principio_tatico: "",
+      atributo_tecnico: "",
     });
   };
 
@@ -1257,6 +1287,7 @@ export default function DashboardPage({ onSelectNav }) {
       momento_jogo: "",
       fase_jogo: "",
       principio_tatico: "",
+      atributo_tecnico: "",
     });
   };
 
@@ -1271,7 +1302,8 @@ export default function DashboardPage({ onSelectNav }) {
     filtrosComparativos.dimensao_espaco ||
     filtrosComparativos.momento_jogo ||
     filtrosComparativos.fase_jogo ||
-    filtrosComparativos.principio_tatico
+    filtrosComparativos.principio_tatico ||
+    filtrosComparativos.atributo_tecnico
   );
 
   // Formatação de números
@@ -1766,6 +1798,7 @@ export default function DashboardPage({ onSelectNav }) {
               momentosDisponiveis={momentosCatalogo}
               fasesDisponiveis={fasesCatalogo}
               principiosDisponiveis={principiosCatalogo}
+              atributosDisponiveis={atributosCatalogo}
               carregando={carregandoComparativo}
               unidadeTempo={unidadeTempo}
             />

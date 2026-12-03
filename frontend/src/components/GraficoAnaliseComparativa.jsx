@@ -371,6 +371,7 @@ export default function GraficoAnaliseComparativa({
   momentosDisponiveis = [],
   fasesDisponiveis = [],
   principiosDisponiveis = [],
+  atributosDisponiveis = [],
   carregando = false,
   unidadeTempo = "minutos",
 }) {
@@ -416,7 +417,8 @@ export default function GraficoAnaliseComparativa({
       filtros.dimensao_espaco ||
       filtros.momento_jogo ||
       filtros.fase_jogo ||
-      filtros.principio_tatico
+      filtros.principio_tatico ||
+      filtros.atributo_tecnico
   );
 
   const alterarCampoFiltro = (campo, valor) => {
@@ -456,7 +458,7 @@ export default function GraficoAnaliseComparativa({
     <div className="fb-card rounded-2xl border border-[#E4DFD2] bg-white p-5 shadow-2xs">
       {/* Barra de Filtros da Análise Comparativa */}
       <div className="mb-4 flex flex-col gap-3">
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
           {/* 1. Tipologia da Atividade */}
           <select
             aria-label="Tipologia da Atividade"
@@ -528,6 +530,23 @@ export default function GraficoAnaliseComparativa({
             {principiosDisponiveis.map((nomePrincipio) => (
               <option key={nomePrincipio} value={nomePrincipio}>
                 {nomePrincipio}
+              </option>
+            ))}
+          </select>
+
+          {/* 6. Atributo Técnico */}
+          <select
+            aria-label="Atributo Técnico"
+            value={filtros.atributo_tecnico || ""}
+            onChange={(e) =>
+              alterarCampoFiltro("atributo_tecnico", e.target.value)
+            }
+            className="w-full rounded-xl border border-[#E4DFD2] bg-[#F5F2EA]/40 px-3 py-2 text-xs font-medium text-[#10281E] focus:border-[#0E3A29] focus:outline-none"
+          >
+            <option value="">Atributo Técnico</option>
+            {atributosDisponiveis.map((nomeAtributo) => (
+              <option key={nomeAtributo} value={nomeAtributo}>
+                {nomeAtributo}
               </option>
             ))}
           </select>

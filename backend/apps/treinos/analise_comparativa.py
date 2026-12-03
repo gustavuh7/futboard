@@ -20,6 +20,7 @@ CAMPOS_LISTA = {
     "momento_jogo": "momentos_jogo",
     "fase_jogo": "fases_jogo",
     "principio_tatico": "comportamentos",
+    "atributo_tecnico": "atributos_tecnicos",
 }
 
 
