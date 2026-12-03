@@ -438,5 +438,5 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(dados_vazio["indicadores"]["minutos_totais_liquidos"], 60)
         self.assertEqual(dados_vazio["indicadores"]["minutos_filtrados"], 0)
         self.assertEqual(dados_vazio["indicadores"]["numero_sessoes"], 0)
-        self.assertFalse(dados_vazio["estado_vazio"])
-        self.assertIsNone(dados_vazio["mensagem"])
+        self.assertTrue(dados_vazio["estado_vazio"])
+        self.assertTrue(dados_vazio["mensagem"])
