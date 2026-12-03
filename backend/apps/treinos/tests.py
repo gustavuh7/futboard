@@ -2906,9 +2906,24 @@ class InformacoesEspacoTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(r_grande.json()["total_dimensoes_utilizadas"], 1)
         self.assertEqual(r_grande.json()["minutos_totais_liquidos"], 229)
 
+        # Filtro por ME2 (apenas S12: 20 min Não Definido líquido + 20 min Médio = 40 min)
+        r_me2 = self.client.get(f"{self.url}?mesociclo={self.me2.id}")
+        self.assertEqual(r_me2.json()["total_dimensoes_utilizadas"], 2)
+        self.assertEqual(r_me2.json()["minutos_totais_liquidos"], 40)
+
+        # Filtro sem correspondência -> estado vazio neutro (RN07)
+        r_vazio = self.client.get(f"{self.url}?microciclo=99999")
+        self.assertEqual(r_vazio.status_code, status.HTTP_200_OK)
+        self.assertTrue(r_vazio.json()["estado_vazio"])
+        self.assertEqual(r_vazio.json()["mensagem"], MENSAGEM_ESPACO_VAZIO)
+        self.assertEqual(r_vazio.json()["minutos_totais_liquidos"], 0)
+
     def test_reflete_nao_definido_quando_apenas_numero_jogadores_preenchido(self):
+        sessao = Sessao.objects.create(
+            microciclo=self.mc1, nome="S01", data="2026-08-03"
+        )
         AtividadeSessao.objects.create(
-            sessao=self.sessao1,
+            sessao=sessao,
             nome="Atividade Sem Medidas Quadra",
             tipologia="Rondo",
             tipo_ssp="Dirigido",
@@ -2924,18 +2939,6 @@ class InformacoesEspacoTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(data["minutos_totais_liquidos"], 25)
         self.assertEqual(data["espacos"][0]["dimensao_espaco"], "Não Definido")
         self.assertEqual(data["espacos"][0]["minutos"], 25)
-
-        # Filtro por ME2 (apenas S12: 20 min Não Definido líquido + 20 min Médio = 40 min)
-        r_me2 = self.client.get(f"{self.url}?mesociclo={self.me2.id}")
-        self.assertEqual(r_me2.json()["total_dimensoes_utilizadas"], 2)
-        self.assertEqual(r_me2.json()["minutos_totais_liquidos"], 40)
-
-        # Filtro sem correspondência -> estado vazio neutro (RN07)
-        r_vazio = self.client.get(f"{self.url}?microciclo=99999")
-        self.assertEqual(r_vazio.status_code, status.HTTP_200_OK)
-        self.assertTrue(r_vazio.json()["estado_vazio"])
-        self.assertEqual(r_vazio.json()["mensagem"], MENSAGEM_ESPACO_VAZIO)
-        self.assertEqual(r_vazio.json()["minutos_totais_liquidos"], 0)
 
 
 class InformacoesComportamentosTreinoUnitTests(SimpleTestCase):
