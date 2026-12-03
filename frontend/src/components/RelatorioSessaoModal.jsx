@@ -116,7 +116,7 @@ function GraficoRelatorioCard({ dadosGrafico, tipo = "horizontal", indice = 1 })
               const xBar = 42 + idx * slotW + (slotW - barW) / 2;
               const yBar = 165 - barH;
               const isHover = hoverId === item.id;
-              const rotulo = item.codigo || item.rotuloCurto || item.nome;
+              const rotulo = item.nome || item.rotuloCurto || item.codigo;
 
               return (
                 <g
@@ -447,11 +447,6 @@ export default function RelatorioSessaoModal({
                       <span className="font-mono text-[11px] font-bold text-[#0E3A29]">
                         #{atv.ordem || idx + 1}
                       </span>
-                      {atv.codigo && (
-                        <span className="rounded bg-[#0E3A29] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                          {atv.codigo}
-                        </span>
-                      )}
                       <span className="font-semibold">{atv.nome}</span>
                       <span className="text-[#8A8D80]">
                         · {atv.tipologia} ({atv.tipoSsp})

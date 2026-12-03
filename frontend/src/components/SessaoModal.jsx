@@ -180,7 +180,6 @@ export default function SessaoModal({
         nome: dadosAtividade.nome,
         atividade_ssp: dadosAtividade.nome,
         tipologia: dadosAtividade.tipologia,
-        sigla_tipologia: dadosAtividade.sigla_tipologia,
         tipo_ssp: dadosAtividade.tipo_ssp,
         ordem: dadosAtividade.ordem || atividadeEditando.ordem,
         tempo: dadosAtividade.tempo || atividadeEditando.tempo || 15,
@@ -232,7 +231,6 @@ export default function SessaoModal({
         nome: dadosAtividade.nome,
         atividade_ssp: dadosAtividade.nome,
         tipologia: dadosAtividade.tipologia,
-        sigla_tipologia: dadosAtividade.sigla_tipologia,
         tipo_ssp: dadosAtividade.tipo_ssp,
         ordem: dadosAtividade.ordem || atividades.length + 1,
         tempo: dadosAtividade.tempo || 15,
@@ -324,9 +322,8 @@ export default function SessaoModal({
           atividade_biblioteca: atv.id,
           codigo: codigoNormalizado,
           nome: atv.nome,
-          atividade_ssp: atv.atividade_ssp || atv.nome,
+          atividade_ssp: atv.nome || atv.atividade_ssp,
           tipologia: atv.tipologia,
-          sigla_tipologia: atv.sigla_tipologia,
           tipo_ssp: atv.tipo_ssp,
           orientacao: atv.orientacao || "",
           ordem: prev.length + novasAtividades.length + 1,
@@ -643,12 +640,6 @@ export default function SessaoModal({
                               {atv.ordem && (
                                 <span className="font-mono text-[10px] font-semibold text-[#8A8D80]">
                                   #{atv.ordem}
-                                </span>
-                              )}
-
-                              {atv.codigo && (
-                                <span className="rounded-full bg-[#0E3A29] px-2 py-0.5 font-mono text-[10px] font-bold text-[#FFFFFF]">
-                                  {atv.codigo}
                                 </span>
                               )}
 

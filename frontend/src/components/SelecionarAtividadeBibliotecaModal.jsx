@@ -1,35 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import api from "../services/api.js";
 
-const TIPOLOGIAS_SIGLAS = {
-  Confrontos: "CF",
-  "Jogo Condicionante": "JC",
-  "Jogo de Posse": "JP",
-  Rondo: "RD",
-  "Jogo Setorial": "JS",
-  Situacional: "SIT",
-  "Dinâmica de Passe": "DP",
-  "Dinâmica de Finalização": "DF",
-  "Dinâmica ProtDef": "DPD",
-  "Coletivo Direcionado": "CD",
-  "Jogo de Bola Parada": "JBP",
-};
-
 function montarSubtituloAtividade(atividade) {
-  const sigla =
-    atividade.sigla_tipologia ||
-    TIPOLOGIAS_SIGLAS[atividade.tipologia] ||
-    atividade.tipologia ||
-    "ATV";
+  const tipologia = String(atividade.tipologia || "").trim();
 
   const fasesOuMomentos =
     atividade.fases_jogo?.length > 0
       ? atividade.fases_jogo.join(" / ")
       : atividade.momentos_jogo?.length > 0
         ? atividade.momentos_jogo.join(" / ")
-        : atividade.tipologia || atividade.tipo_ssp || "";
+        : atividade.tipo_ssp || "";
 
-  return fasesOuMomentos ? `${sigla} · ${fasesOuMomentos}` : sigla;
+  if (tipologia && fasesOuMomentos) {
+    return `${tipologia} · ${fasesOuMomentos}`;
+  }
+  return tipologia || fasesOuMomentos;
 }
 
 export default function SelecionarAtividadeBibliotecaModal({
@@ -192,7 +177,7 @@ export default function SelecionarAtividadeBibliotecaModal({
                 type="search"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
-                placeholder="Pesquisar atividade por código, nome ou fase..."
+                placeholder="Pesquisar atividade por nome, tipologia ou fase..."
                 aria-label="Pesquisar atividade na biblioteca"
                 className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] py-2 pr-3.5 pl-9 text-xs text-[#10281E] placeholder-[#8A8D80] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF]"
               />
@@ -251,7 +236,6 @@ export default function SelecionarAtividadeBibliotecaModal({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-semibold text-[#10281E]">
-                          {atv.codigo ? `${atv.codigo.toLowerCase()} · ` : ""}
                           {atv.nome}
                         </span>
 

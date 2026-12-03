@@ -259,7 +259,6 @@ class CatalogoAtributosTecnicosMixin:
 class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.ModelSerializer):
     codigo = serializers.CharField(max_length=20, required=False, allow_blank=True)
     tipologia = serializers.CharField(max_length=255)
-    sigla_tipologia = serializers.ReadOnlyField()
     atividade_ssp = serializers.ReadOnlyField()
 
     class Meta:
@@ -270,7 +269,6 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "nome",
             "atividade_ssp",
             "tipologia",
-            "sigla_tipologia",
             "tipo_ssp",
             "orientacao",
             "comprimento",
@@ -287,7 +285,6 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
         ]
         read_only_fields = [
             "id",
-            "sigla_tipologia",
             "atividade_ssp",
             "area_por_jogador",
             "dimensao_espaco",
@@ -442,7 +439,6 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
     nome = serializers.CharField(max_length=255, required=False, allow_blank=True)
     tipologia = serializers.CharField(max_length=255, required=False, allow_blank=True)
     tipo_ssp = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    sigla_tipologia = serializers.ReadOnlyField()
     atividade_ssp = serializers.ReadOnlyField()
 
     class Meta:
@@ -455,7 +451,6 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
             "nome",
             "atividade_ssp",
             "tipologia",
-            "sigla_tipologia",
             "tipo_ssp",
             "orientacao",
             "ordem",
@@ -474,7 +469,6 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
         ]
         read_only_fields = [
             "id",
-            "sigla_tipologia",
             "atividade_ssp",
             "area_por_jogador",
             "dimensao_espaco",
@@ -623,7 +617,6 @@ class InformacaoAtividadeItemSerializer(serializers.Serializer):
     nome = serializers.CharField(read_only=True)
     atividade_ssp = serializers.CharField(read_only=True)
     tipologia = serializers.CharField(read_only=True)
-    sigla_tipologia = serializers.CharField(read_only=True)
     tipo_ssp = serializers.CharField(read_only=True)
     minutos = serializers.IntegerField(read_only=True)
     percentual_tempo = serializers.FloatField(read_only=True)
@@ -636,7 +629,6 @@ class InformacaoTipologiaItemSerializer(serializers.Serializer):
     """Item consolidado por tipologia de atividade para gráfico (US24 / RF24)."""
 
     tipologia = serializers.CharField(read_only=True)
-    sigla_tipologia = serializers.CharField(read_only=True)
     minutos = serializers.IntegerField(read_only=True)
     percentual_tempo = serializers.FloatField(read_only=True)
     execucoes = serializers.IntegerField(read_only=True)
@@ -699,7 +691,6 @@ class ExecucaoAtividadeItemSerializer(serializers.Serializer):
     nome = serializers.CharField(read_only=True)
     atividade_ssp = serializers.CharField(read_only=True)
     tipologia = serializers.CharField(read_only=True)
-    sigla_tipologia = serializers.CharField(read_only=True)
     tipo_ssp = serializers.CharField(read_only=True)
     orientacao = serializers.CharField(read_only=True)
     tempo = serializers.IntegerField(read_only=True)
@@ -944,7 +935,6 @@ class AtividadeSessaoRelatorioItemSerializer(serializers.Serializer):
     nome = serializers.CharField(read_only=True, allow_blank=True)
     atividade_ssp = serializers.CharField(read_only=True, allow_blank=True, required=False)
     tipologia = serializers.CharField(read_only=True, allow_blank=True)
-    sigla_tipologia = serializers.CharField(read_only=True, allow_blank=True, required=False)
     tipo_ssp = serializers.CharField(read_only=True, allow_blank=True)
     orientacao = serializers.CharField(read_only=True, allow_blank=True, required=False)
     ordem = serializers.IntegerField(read_only=True)

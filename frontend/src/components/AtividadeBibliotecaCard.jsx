@@ -30,12 +30,6 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
       {/* Topo do Card com Badges */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          {atividade.codigo && (
-            <span className="rounded-full bg-[#0E3A29] px-2.5 py-0.5 font-mono text-xs font-bold text-[#FFFFFF]">
-              {atividade.codigo}
-            </span>
-          )}
-
           <span
             className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${badgeSsp}`}
           >
@@ -90,7 +84,7 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
 
       {/* Título / Nome da Atividade SSP */}
       <h2 className="mt-3 font-display text-xl font-bold tracking-tight text-[#10281E] sm:text-[22px]">
-        {atividade.atividade_ssp || atividade.nome}
+        {atividade.nome || atividade.atividade_ssp}
       </h2>
 
       {/* Bloco de Espaço e Métricas */}
