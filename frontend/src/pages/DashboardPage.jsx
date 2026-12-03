@@ -3,6 +3,7 @@ import Sidebar from "../components/Sidebar.jsx";
 import GraficoRoscaAtividades from "../components/GraficoRoscaAtividades.jsx";
 import GraficoBarrasAtividades from "../components/GraficoBarrasAtividades.jsx";
 import GraficoRoscaEspaco from "../components/GraficoRoscaEspaco.jsx";
+import GraficoPizzaTipologias from "../components/GraficoPizzaTipologias.jsx";
 import GraficoBarrasHorizontaisAtividades from "../components/GraficoBarrasHorizontaisAtividades.jsx";
 import AlternarUnidadeTempo from "../components/AlternarUnidadeTempo.jsx";
 import GraficoBarrasFasesJogo from "../components/GraficoBarrasFasesJogo.jsx";
@@ -1647,14 +1648,26 @@ export default function DashboardPage({ onSelectNav }) {
             </div>
           </section>
 
-          {/* Gráfico de Espaço do Treino (US35 / RF35 - Conforme Protótipo) */}
-          <section aria-label="Gráfico de Espaço do Treino" className="mb-6">
-            <GraficoRoscaEspaco
-              espacos={dadosEspaco.espacos}
-              categorias={dadosEspaco.categorias}
-              minutosTotais={dadosEspaco.minutos_totais_liquidos}
-              unidadeTempo={unidadeTempo}
-            />
+          {/* Gráficos de Espaço do Treino e Tipologias das Atividades */}
+          <section
+            aria-label="Gráficos de Espaço do Treino e Tipologias das Atividades"
+            className="mb-6"
+          >
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <GraficoRoscaEspaco
+                espacos={dadosEspaco.espacos}
+                categorias={dadosEspaco.categorias}
+                minutosTotais={dadosEspaco.minutos_totais_liquidos}
+                unidadeTempo={unidadeTempo}
+              />
+
+              <GraficoPizzaTipologias
+                porTipologia={dadosAtividades.por_tipologia}
+                atividades={dadosAtividades.atividades}
+                unidadeTempo={unidadeTempo}
+                estadoVazio={dadosAtividades.estado_vazio}
+              />
+            </div>
           </section>
 
           {/* Gráficos de Atividades do Treino (US24 / RF24 - Conforme Protótipo) */}
