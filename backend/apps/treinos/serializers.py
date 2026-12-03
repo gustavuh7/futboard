@@ -5,18 +5,18 @@ from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
-    FASES_JOGO_VALIDAS,
     MOMENTOS_JOGO_VALIDOS,
     ORIENTACOES_VALIDAS,
-    SIGLAS_POR_TIPOLOGIA,
-    TIPOLOGIAS_MAPA,
     TIPOS_SSP_VALIDOS,
     AtividadeBiblioteca,
     AtividadeSessao,
     AtributoTecnico,
     ComportamentoTatico,
+    FaseJogo,
     Sessao,
+    TipologiaAtividade,
     normalizar_nome_comportamento,
+    normalizar_tipologias_texto,
     preparar_nome_atributo_tecnico,
     sincronizar_comportamentos_taticos,
 )
@@ -161,6 +161,44 @@ class AtributoTecnicoSerializer(serializers.ModelSerializer):
         return atributo
 
 
+class TipologiaAtividadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TipologiaAtividade
+        fields = ["id", "nome"]
+        read_only_fields = ["id"]
+
+    def validate_nome(self, value):
+        nome = " ".join((value or "").split())
+        if not nome:
+            raise serializers.ValidationError("O nome da tipologia é obrigatório.")
+        chave = normalizar_nome_comportamento(nome)
+        qs = TipologiaAtividade.objects.filter(nome_normalizado=chave)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Já existe uma tipologia com esse nome.")
+        return nome
+
+
+class FaseJogoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FaseJogo
+        fields = ["id", "nome"]
+        read_only_fields = ["id"]
+
+    def validate_nome(self, value):
+        nome = " ".join((value or "").split())
+        if not nome:
+            raise serializers.ValidationError("O nome da fase do jogo é obrigatório.")
+        chave = normalizar_nome_comportamento(nome)
+        qs = FaseJogo.objects.filter(nome_normalizado=chave)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Já existe uma fase do jogo com esse nome.")
+        return nome
+
+
 def _normalizar_lista_textos(valor, nome_campo, opcoes_validas=None):
     if valor is None:
         return []
@@ -202,6 +240,8 @@ class CatalogoAtributosTecnicosMixin:
     def create(self, validated_data):
         atividade = super().create(validated_data)
         AtributoTecnico.registrar_nomes(atividade.atributos_tecnicos)
+        TipologiaAtividade.registrar_nomes(atividade.tipologia)
+        FaseJogo.registrar_nomes(atividade.fases_jogo)
         return atividade
 
     @transaction.atomic
@@ -209,12 +249,16 @@ class CatalogoAtributosTecnicosMixin:
         atividade = super().update(instance, validated_data)
         if "atributos_tecnicos" in validated_data:
             AtributoTecnico.registrar_nomes(atividade.atributos_tecnicos)
+        if "tipologia" in validated_data:
+            TipologiaAtividade.registrar_nomes(atividade.tipologia)
+        if "fases_jogo" in validated_data:
+            FaseJogo.registrar_nomes(atividade.fases_jogo)
         return atividade
 
 
 class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.ModelSerializer):
     codigo = serializers.CharField(max_length=20, required=False, allow_blank=True)
-    tipologia = serializers.CharField(max_length=50)
+    tipologia = serializers.CharField(max_length=255)
     sigla_tipologia = serializers.ReadOnlyField()
     atividade_ssp = serializers.ReadOnlyField()
 
@@ -273,18 +317,10 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
         return codigo
 
     def validate_tipologia(self, value):
-        texto = " ".join((value or "").split())
-        sigla_upper = texto.upper()
-        if sigla_upper in TIPOLOGIAS_MAPA:
-            return TIPOLOGIAS_MAPA[sigla_upper]
-        if texto in SIGLAS_POR_TIPOLOGIA:
-            return texto
-        opcoes = ", ".join(
-            f"{sigla} ({nome})" for sigla, nome in TIPOLOGIAS_MAPA.items()
-        )
-        raise serializers.ValidationError(
-            f"Tipologia inválida. Informe uma das opções válidas: {opcoes}."
-        )
+        texto, _ = normalizar_tipologias_texto(value)
+        if not texto:
+            raise serializers.ValidationError("A tipologia da atividade é obrigatória.")
+        return texto
 
     def validate_tipo_ssp(self, value):
         texto = (value or "").strip()
@@ -312,11 +348,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
         )
 
     def validate_fases_jogo(self, value):
-        return _normalizar_lista_textos(
-            value,
-            "fases_jogo",
-            opcoes_validas=FASES_JOGO_VALIDAS,
-        )
+        return _normalizar_lista_textos(value, "fases_jogo")
 
     def validate_comportamentos(self, value):
         return _normalizar_lista_textos(value, "comportamentos")
@@ -408,7 +440,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
 class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.ModelSerializer):
     codigo = serializers.CharField(max_length=20, required=False, allow_blank=True)
     nome = serializers.CharField(max_length=255, required=False, allow_blank=True)
-    tipologia = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    tipologia = serializers.CharField(max_length=255, required=False, allow_blank=True)
     tipo_ssp = serializers.CharField(max_length=20, required=False, allow_blank=True)
     sigla_tipologia = serializers.ReadOnlyField()
     atividade_ssp = serializers.ReadOnlyField()
@@ -457,18 +489,8 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
         return (value or "").strip().upper()
 
     def validate_tipologia(self, value):
-        texto = " ".join((value or "").split())
-        if not texto:
-            return ""
-        sigla_upper = texto.upper()
-        if sigla_upper in TIPOLOGIAS_MAPA:
-            return TIPOLOGIAS_MAPA[sigla_upper]
-        if texto in SIGLAS_POR_TIPOLOGIA:
-            return texto
-        opcoes = ", ".join(f"{sigla} ({nome})" for sigla, nome in TIPOLOGIAS_MAPA.items())
-        raise serializers.ValidationError(
-            f"Tipologia inválida. Informe uma das opções válidas: {opcoes}."
-        )
+        texto, _ = normalizar_tipologias_texto(value)
+        return texto
 
     def validate_tipo_ssp(self, value):
         texto = (value or "").strip()
@@ -487,9 +509,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
         )
 
     def validate_fases_jogo(self, value):
-        return _normalizar_lista_textos(
-            value, "fases_jogo", opcoes_validas=FASES_JOGO_VALIDAS
-        )
+        return _normalizar_lista_textos(value, "fases_jogo")
 
     def validate_comportamentos(self, value):
         return _normalizar_lista_textos(value, "comportamentos")

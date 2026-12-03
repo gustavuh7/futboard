@@ -11,6 +11,7 @@ from .views import (
     AtributoTecnicoListCreateView,
     ComportamentoTaticoDetailView,
     ComportamentoTaticoListCreateView,
+    FaseJogoListCreateView,
     IndicadoresTreinoView,
     InformacoesAtividadesTreinoView,
     InformacoesAtributosTecnicosTreinoView,
@@ -19,6 +20,7 @@ from .views import (
     RelatorioSessaoView,
     SessaoDetailView,
     SessaoListCreateView,
+    TipologiaAtividadeListCreateView,
 )
 
 app_name = "treinos"
@@ -53,6 +55,16 @@ urlpatterns = [
         "atributos-tecnicos/",
         AtributoTecnicoListCreateView.as_view(),
         name="atributo-tecnico-list-create",
+    ),
+    path(
+        "tipologias/",
+        TipologiaAtividadeListCreateView.as_view(),
+        name="tipologia-list-create",
+    ),
+    path(
+        "fases-jogo/",
+        FaseJogoListCreateView.as_view(),
+        name="fase-jogo-list-create",
     ),
     path(
         "biblioteca/",

@@ -224,6 +224,141 @@ class AtributoTecnico(models.Model):
         )
 
 
+def normalizar_tipologias_texto(valor):
+    """Normaliza uma ou mais tipologias (string separada por vírgula ou lista).
+
+    Retorna (texto_consolidado, lista_nomes_unicos), convertendo siglas legadas (ex.: CF -> Confrontos).
+    """
+    if valor is None:
+        return "", []
+    if isinstance(valor, str):
+        brutos = valor.split(",")
+    elif isinstance(valor, list):
+        brutos = valor
+    else:
+        brutos = [str(valor)]
+
+    nomes = []
+    chaves_vistas = set()
+    for item in brutos:
+        texto = " ".join(str(item or "").split())
+        if not texto:
+            continue
+        sigla_upper = texto.upper()
+        if sigla_upper in TIPOLOGIAS_MAPA:
+            texto = TIPOLOGIAS_MAPA[sigla_upper]
+        chave = normalizar_nome_comportamento(texto)
+        if not chave or chave in chaves_vistas:
+            continue
+        chaves_vistas.add(chave)
+        nomes.append(texto)
+
+    return ", ".join(nomes), nomes
+
+
+class TipologiaAtividade(models.Model):
+    nome = models.CharField(max_length=100)
+    nome_normalizado = models.CharField(
+        max_length=100,
+        unique=True,
+        editable=False,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "tipologia de atividade"
+        verbose_name_plural = "tipologias de atividade"
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        super().clean()
+        self.nome = " ".join((self.nome or "").split())
+        if not self.nome:
+            raise ValidationError({"nome": "O nome da tipologia é obrigatório."})
+        self.nome_normalizado = normalizar_nome_comportamento(self.nome)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    @classmethod
+    def registrar_nomes(cls, nomes):
+        if isinstance(nomes, str):
+            _, lista = normalizar_tipologias_texto(nomes)
+        elif isinstance(nomes, list):
+            _, lista = normalizar_tipologias_texto(nomes)
+        else:
+            return
+
+        por_chave = {}
+        for nome in lista:
+            chave = normalizar_nome_comportamento(nome)
+            if chave:
+                por_chave.setdefault(chave, nome[:100])
+
+        cls.objects.bulk_create(
+            [
+                cls(nome=por_chave[chave], nome_normalizado=chave[:100])
+                for chave in sorted(por_chave)
+            ],
+            ignore_conflicts=True,
+        )
+
+
+class FaseJogo(models.Model):
+    nome = models.CharField(max_length=100)
+    nome_normalizado = models.CharField(
+        max_length=100,
+        unique=True,
+        editable=False,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "fase do jogo"
+        verbose_name_plural = "fases do jogo"
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        super().clean()
+        self.nome = " ".join((self.nome or "").split())
+        if not self.nome:
+            raise ValidationError({"nome": "O nome da fase do jogo é obrigatório."})
+        self.nome_normalizado = normalizar_nome_comportamento(self.nome)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    @classmethod
+    def registrar_nomes(cls, nomes):
+        if not isinstance(nomes, list):
+            return
+
+        por_chave = {}
+        for valor in nomes:
+            texto = " ".join(str(valor or "").split())
+            if not texto:
+                continue
+            chave = normalizar_nome_comportamento(texto)
+            if chave:
+                por_chave.setdefault(chave, texto[:100])
+
+        cls.objects.bulk_create(
+            [
+                cls(nome=por_chave[chave], nome_normalizado=chave[:100])
+                for chave in sorted(por_chave)
+            ],
+            ignore_conflicts=True,
+        )
+
+
 def sincronizar_comportamentos_taticos(nomes):
     """Sincroniza princípios táticos usados em uma atividade com o catálogo ComportamentoTatico.
 
@@ -271,7 +406,7 @@ class AtividadeBiblioteca(models.Model):
 
     codigo = models.CharField(max_length=20, unique=True, blank=True)
     nome = models.CharField(max_length=255)
-    tipologia = models.CharField(max_length=50, choices=TIPOLOGIA_CHOICES)
+    tipologia = models.CharField(max_length=255)
     tipo_ssp = models.CharField(max_length=20, choices=TIPO_SSP_CHOICES)
 
     orientacao = models.CharField(
@@ -339,7 +474,7 @@ class AtividadeBiblioteca(models.Model):
         return f"{sigla} | {nome_limpo}"
 
     def _gerar_proximo_codigo(self):
-        sigla = self.sigla_tipologia
+        sigla = self.sigla_tipologia or "ATV"
         padrao = re.compile(rf"^{re.escape(sigla)}(\d+)$", re.IGNORECASE)
         existentes = AtividadeBiblioteca.objects.filter(
             codigo__istartswith=sigla
@@ -469,7 +604,7 @@ class AtividadeSessao(models.Model):
 
     codigo = models.CharField(max_length=20, blank=True)
     nome = models.CharField(max_length=255)
-    tipologia = models.CharField(max_length=50, choices=TIPOLOGIA_CHOICES)
+    tipologia = models.CharField(max_length=255)
     tipo_ssp = models.CharField(max_length=20, choices=TIPO_SSP_CHOICES)
     orientacao = models.CharField(
         max_length=20, choices=ORIENTACAO_CHOICES, blank=True, default=""

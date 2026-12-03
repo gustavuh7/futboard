@@ -18,7 +18,9 @@ from .models import (
     AtividadeSessao,
     AtributoTecnico,
     ComportamentoTatico,
+    FaseJogo,
     Sessao,
+    TipologiaAtividade,
     calcular_indicadores_treino,
     calcular_informacoes_atividades_treino,
     calcular_informacoes_atributos_tecnicos_treino,
@@ -34,6 +36,7 @@ from .serializers import (
     AtividadeSessaoSerializer,
     AtributoTecnicoSerializer,
     ComportamentoTaticoSerializer,
+    FaseJogoSerializer,
     FiltrosAnaliseComparativaSerializer,
     IndicadoresTreinoSerializer,
     InformacoesAtividadesTreinoSerializer,
@@ -42,6 +45,7 @@ from .serializers import (
     InformacoesEspacoTreinoSerializer,
     RelatorioSessaoSerializer,
     SessaoSerializer,
+    TipologiaAtividadeSerializer,
 )
 
 MESES_POR_NOME = {
@@ -153,6 +157,20 @@ class AtributoTecnicoListCreateView(generics.ListCreateAPIView):
 
     queryset = AtributoTecnico.objects.all()
     serializer_class = AtributoTecnicoSerializer
+
+
+class TipologiaAtividadeListCreateView(generics.ListCreateAPIView):
+    """Lista tipologias de atividade cadastradas e permite criar novas."""
+
+    queryset = TipologiaAtividade.objects.all()
+    serializer_class = TipologiaAtividadeSerializer
+
+
+class FaseJogoListCreateView(generics.ListCreateAPIView):
+    """Lista fases de jogo cadastradas e permite criar novas."""
+
+    queryset = FaseJogo.objects.all()
+    serializer_class = FaseJogoSerializer
 
 
 class AtividadeBibliotecaListCreateView(generics.ListCreateAPIView):

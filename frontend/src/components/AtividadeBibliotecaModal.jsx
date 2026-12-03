@@ -1,5 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/api.js";
+import CampoSelecaoMultiplaCriavel from "./CampoSelecaoMultiplaCriavel.jsx";
+
+function parseTipologias(valor) {
+  if (Array.isArray(valor)) {
+    return valor
+      .map((item) => String(item || "").replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+  }
+  return String(valor || "")
+    .split(",")
+    .map((item) => item.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
 
 function normalizarTexto(valor) {
   return valor
@@ -51,12 +64,6 @@ const MAPA_MOMENTOS_API = {
   "Transição Defensiva": "Trans Def",
 };
 
-const MAPA_FASES_API = {
-  Construção: "1ª Construção",
-  "Transição Ofensiva": "Criação",
-  "Transição Defensiva": "Finalização",
-};
-
 export default function AtividadeBibliotecaModal({
   isOpen,
   initialData = null,
@@ -70,7 +77,7 @@ export default function AtividadeBibliotecaModal({
   const [ordem, setOrdem] = useState("");
 
   const [tipoSsp, setTipoSsp] = useState("");
-  const [tipologia, setTipologia] = useState("");
+  const [tipologiasSelecionadas, setTipologiasSelecionadas] = useState([]);
   const [tempo, setTempo] = useState("");
   const [numeroJogadores, setNumeroJogadores] = useState("");
 
@@ -82,10 +89,16 @@ export default function AtividadeBibliotecaModal({
   const [comportamentos, setComportamentos] = useState([]);
   const [atributosTecnicos, setAtributosTecnicos] = useState([]);
 
-  // Controle do dropdown aberto ('momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
+  // Controle do dropdown aberto ('tipologias' | 'momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
   const [abertoDropdown, setAbertoDropdown] = useState(null);
+  const [inputTipologia, setInputTipologia] = useState("");
+  const [inputFase, setInputFase] = useState("");
   const [inputComportamento, setInputComportamento] = useState("");
   const [inputAtributo, setInputAtributo] = useState("");
+  const [tipologiasCatalogo, setTipologiasCatalogo] = useState([]);
+  const [carregandoTipologias, setCarregandoTipologias] = useState(false);
+  const [fasesCatalogo, setFasesCatalogo] = useState([]);
+  const [carregandoFases, setCarregandoFases] = useState(false);
   // Catálogo de atributos técnicos cadastrados (US32)
   const [atributosCatalogo, setAtributosCatalogo] = useState([]);
   const [carregandoAtributos, setCarregandoAtributos] = useState(false);
@@ -104,7 +117,7 @@ export default function AtividadeBibliotecaModal({
     setNome("");
     setOrdem("");
     setTipoSsp("");
-    setTipologia("");
+    setTipologiasSelecionadas([]);
     setTempo("");
     setNumeroJogadores("");
     setComprimento("");
@@ -114,6 +127,8 @@ export default function AtividadeBibliotecaModal({
     setComportamentos([]);
     setAtributosTecnicos([]);
     setAbertoDropdown(null);
+    setInputTipologia("");
+    setInputFase("");
     setInputComportamento("");
     setInputAtributo("");
     setErro("");
@@ -132,7 +147,7 @@ export default function AtividadeBibliotecaModal({
             : "",
         );
         setTipoSsp(initialData.tipo_ssp || initialData.tipoSsp || "");
-        setTipologia(initialData.tipologia || "");
+        setTipologiasSelecionadas(parseTipologias(initialData.tipologia));
         setTempo(
           initialData.tempo !== undefined && initialData.tempo !== null
             ? String(initialData.tempo)
@@ -315,14 +330,186 @@ export default function AtividadeBibliotecaModal({
     return "—";
   }, [comprimento, largura, numeroJogadores]);
 
-  // Ao alterar a tipologia, sugere a sigla no código caso esteja vazio
-  const handleTipologiaChange = (novaTipologia) => {
-    setTipologia(novaTipologia);
-    setErro("");
+  // Carrega tipologias e fases de jogo cadastradas no backend ao abrir o modal
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    let ativo = true;
+    setCarregandoTipologias(true);
+    setCarregandoFases(true);
+
+    api
+      .get("/treinos/tipologias/")
+      .then((resposta) => {
+        if (!ativo) return;
+        const lista = Array.isArray(resposta.data)
+          ? resposta.data
+              .map((item) => (typeof item === "string" ? item : item?.nome))
+              .filter(Boolean)
+          : [];
+        const base = lista.length > 0 ? lista : TIPOLOGIAS.map((t) => t.valor);
+        setTipologiasCatalogo(
+          [...new Set(base)].sort((a, b) => a.localeCompare(b, "pt-BR")),
+        );
+      })
+      .catch(() => {
+        if (ativo) {
+          setTipologiasCatalogo(
+            TIPOLOGIAS.map((t) => t.valor).sort((a, b) =>
+              a.localeCompare(b, "pt-BR"),
+            ),
+          );
+        }
+      })
+      .finally(() => {
+        if (ativo) setCarregandoTipologias(false);
+      });
+
+    api
+      .get("/treinos/fases-jogo/")
+      .then((resposta) => {
+        if (!ativo) return;
+        const lista = Array.isArray(resposta.data)
+          ? resposta.data
+              .map((item) => (typeof item === "string" ? item : item?.nome))
+              .filter(Boolean)
+          : [];
+        const base = lista.length > 0 ? lista : FASES_JOGO_OPCOES;
+        setFasesCatalogo(
+          [...new Set(base)].sort((a, b) => a.localeCompare(b, "pt-BR")),
+        );
+      })
+      .catch(() => {
+        if (ativo) {
+          setFasesCatalogo(
+            [...FASES_JOGO_OPCOES].sort((a, b) => a.localeCompare(b, "pt-BR")),
+          );
+        }
+      })
+      .finally(() => {
+        if (ativo) setCarregandoFases(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [isOpen]);
+
+  const opcoesTipologias = useMemo(() => {
+    const mapa = new Map();
+    [...tipologiasCatalogo, ...tipologiasSelecionadas].forEach((nomeItem) => {
+      const limpo = String(nomeItem || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!limpo) return;
+      const chave = normalizarTexto(limpo);
+      if (!mapa.has(chave)) {
+        mapa.set(chave, limpo);
+      }
+    });
+    return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [tipologiasCatalogo, tipologiasSelecionadas]);
+
+  const opcoesFases = useMemo(() => {
+    const mapa = new Map();
+    [...fasesCatalogo, ...fasesJogo].forEach((nomeItem) => {
+      const limpo = String(nomeItem || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!limpo) return;
+      const chave = normalizarTexto(limpo);
+      if (!mapa.has(chave)) {
+        mapa.set(chave, limpo);
+      }
+    });
+    return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [fasesCatalogo, fasesJogo]);
+
+  const sugerirCodigoSeNecessario = (novaTipologia) => {
     const item = TIPOLOGIAS.find((t) => t.valor === novaTipologia);
     if (item && (!codigo || TIPOLOGIAS.some((t) => codigo.startsWith(t.sigla)))) {
       setCodigo(`${item.sigla}1`);
     }
+  };
+
+  const toggleTipologia = (nomeItem) => {
+    const chave = normalizarTexto(nomeItem);
+    setErro("");
+    if (tipologiasSelecionadas.some((item) => normalizarTexto(item) === chave)) {
+      setTipologiasSelecionadas(
+        tipologiasSelecionadas.filter((item) => normalizarTexto(item) !== chave),
+      );
+    } else {
+      const atualizadas = [...tipologiasSelecionadas, nomeItem];
+      setTipologiasSelecionadas(atualizadas);
+      if (atualizadas.length === 1) {
+        sugerirCodigoSeNecessario(nomeItem);
+      }
+    }
+  };
+
+  const adicionarTipologia = () => {
+    const texto = inputTipologia.replace(/\s+/g, " ").trim();
+    if (!texto) return;
+
+    const chave = normalizarTexto(texto);
+    const existente = opcoesTipologias.find(
+      (item) => normalizarTexto(item) === chave,
+    );
+    const nomeFinal = existente || texto;
+
+    if (!tipologiasSelecionadas.some((item) => normalizarTexto(item) === chave)) {
+      const atualizadas = [...tipologiasSelecionadas, nomeFinal];
+      setTipologiasSelecionadas(atualizadas);
+      if (atualizadas.length === 1) {
+        sugerirCodigoSeNecessario(nomeFinal);
+      }
+    }
+
+    if (!tipologiasCatalogo.some((item) => normalizarTexto(item) === chave)) {
+      setTipologiasCatalogo((anterior) =>
+        [...anterior, nomeFinal].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      );
+      api.post("/treinos/tipologias/", { nome: nomeFinal }).catch(() => null);
+    }
+
+    setErro("");
+    setInputTipologia("");
+  };
+
+  const toggleFase = (nomeItem) => {
+    const chave = normalizarTexto(nomeItem);
+    if (fasesJogo.some((item) => normalizarTexto(item) === chave)) {
+      setFasesJogo(
+        fasesJogo.filter((item) => normalizarTexto(item) !== chave),
+      );
+    } else {
+      setFasesJogo([...fasesJogo, nomeItem]);
+    }
+  };
+
+  const adicionarFase = () => {
+    const texto = inputFase.replace(/\s+/g, " ").trim();
+    if (!texto) return;
+
+    const chave = normalizarTexto(texto);
+    const existente = opcoesFases.find(
+      (item) => normalizarTexto(item) === chave,
+    );
+    const nomeFinal = existente || texto;
+
+    if (!fasesJogo.some((item) => normalizarTexto(item) === chave)) {
+      setFasesJogo([...fasesJogo, nomeFinal]);
+    }
+
+    if (!fasesCatalogo.some((item) => normalizarTexto(item) === chave)) {
+      setFasesCatalogo((anterior) =>
+        [...anterior, nomeFinal].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      );
+      api.post("/treinos/fases-jogo/", { nome: nomeFinal }).catch(() => null);
+    }
+
+    setInputFase("");
   };
 
   const toggleItemLista = (lista, setLista, item) => {
@@ -434,7 +621,12 @@ export default function AtividadeBibliotecaModal({
 
   // Validação em tempo real para habilitar o botão "Criar atividade" e deixá-lo verdinho
   const camposObrigatoriosPreenchidos = useMemo(() => {
-    if (!nome.trim() || !tipoSsp || !tipologia || !codigo.trim()) {
+    if (
+      !nome.trim() ||
+      !tipoSsp ||
+      tipologiasSelecionadas.length === 0 ||
+      !codigo.trim()
+    ) {
       return false;
     }
 
@@ -457,7 +649,15 @@ export default function AtividadeBibliotecaModal({
     }
 
     return true;
-  }, [nome, tipoSsp, tipologia, codigo, comprimento, largura, numeroJogadores]);
+  }, [
+    nome,
+    tipoSsp,
+    tipologiasSelecionadas,
+    codigo,
+    comprimento,
+    largura,
+    numeroJogadores,
+  ]);
 
   if (!isOpen) return null;
 
@@ -480,8 +680,8 @@ export default function AtividadeBibliotecaModal({
       return;
     }
 
-    if (!tipologia) {
-      setErro("Selecione a Tipologia da atividade SSP.");
+    if (tipologiasSelecionadas.length === 0) {
+      setErro("Selecione ao menos uma Tipologia da atividade SSP.");
       return;
     }
 
@@ -507,13 +707,13 @@ export default function AtividadeBibliotecaModal({
     const payload = {
       codigo: codigo.trim() || undefined,
       nome: nome.trim(),
-      tipologia,
+      tipologia: tipologiasSelecionadas.join(", "),
       tipo_ssp: tipoSsp,
       comprimento: c,
       largura: l,
       numero_jogadores: j,
       momentos_jogo: momentosJogo.map((m) => MAPA_MOMENTOS_API[m] || m),
-      fases_jogo: fasesJogo.map((f) => MAPA_FASES_API[f] || f),
+      fases_jogo: fasesJogo,
       comportamentos,
       atributos_tecnicos: atributosTecnicos,
     };
@@ -582,6 +782,7 @@ export default function AtividadeBibliotecaModal({
 
         {/* Formulário com scroll vertical no corpo do modal (fiel ao print) */}
         <form
+          ref={containerRef}
           onSubmit={handleSubmit}
           className="flex-1 space-y-4 overflow-y-auto px-7 py-5"
           noValidate
@@ -680,27 +881,29 @@ export default function AtividadeBibliotecaModal({
               </select>
             </div>
 
-            <div>
-              <label
-                htmlFor="campo-tipologia"
-                className="mb-1 block text-xs font-medium text-[#10281E]"
-              >
-                Tipologia da atividade SSP <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="campo-tipologia"
-                value={tipologia}
-                onChange={(e) => handleTipologiaChange(e.target.value)}
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
-              >
-                <option value="">Selecione</option>
-                {TIPOLOGIAS.map((t) => (
-                  <option key={t.valor} value={t.valor}>
-                    {t.valor} ({t.sigla})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CampoSelecaoMultiplaCriavel
+              idRotulo="rotulo-tipologia"
+              rotulo="Tipologia da atividade SSP"
+              obrigatorio
+              selecionados={tipologiasSelecionadas}
+              opcoes={opcoesTipologias}
+              aberto={abertoDropdown === "tipologias"}
+              onToggleAberto={() =>
+                setAbertoDropdown(
+                  abertoDropdown === "tipologias" ? null : "tipologias",
+                )
+              }
+              inputValor={inputTipologia}
+              onChangeInput={setInputTipologia}
+              onToggleItem={toggleTipologia}
+              onAdicionar={adicionarTipologia}
+              carregando={carregandoTipologias}
+              placeholderInput="Buscar ou cadastrar tipologia..."
+              ariaLabelBotao="Selecionar ou cadastrar tipologia da atividade"
+              mensagemCarregando="Carregando tipologias..."
+              mensagemVazioBusca="Nenhuma tipologia encontrada. Clique em Ok para cadastrar."
+              mensagemVazioLista="Nenhuma tipologia cadastrada. Digite acima e clique em Ok."
+            />
 
             <div>
               <label
@@ -805,10 +1008,7 @@ export default function AtividadeBibliotecaModal({
           </div>
 
           {/* LINHA 4: Dropdowns abrindo para BAIXO com Scrollbar interna (conforme o print do usuário) */}
-          <div
-            ref={containerRef}
-            className="relative grid grid-cols-1 gap-3.5 sm:grid-cols-4"
-          >
+          <div className="relative grid grid-cols-1 gap-3.5 sm:grid-cols-4">
             {/* Momento do Jogo */}
             <div className="relative">
               <label
@@ -888,76 +1088,26 @@ export default function AtividadeBibliotecaModal({
             </div>
 
             {/* Fases do Jogo */}
-            <div className="relative">
-              <label
-                id="rotulo-fases-jogo"
-                className="mb-1 block text-xs font-medium text-[#10281E]"
-              >
-                Fases do Jogo
-              </label>
-              <div
-                aria-labelledby="rotulo-fases-jogo"
-                onClick={() =>
-                  setAbertoDropdown(abertoDropdown === "fases" ? null : "fases")
-                }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
-              >
-                <div className="flex flex-wrap gap-1 overflow-hidden truncate">
-                  {fasesJogo.length === 0 ? (
-                    <span className="text-xs text-[#8A8D80]">
-                      Nenhum selecionado
-                    </span>
-                  ) : (
-                    fasesJogo.map((f) => (
-                      <span
-                        key={f}
-                        className="rounded-md bg-[#E4DFD2] px-1.5 py-0.5 text-[10px] font-medium text-[#10281E]"
-                      >
-                        {f}
-                      </span>
-                    ))
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Selecionar fases do jogo"
-                >
-                  +
-                </button>
-              </div>
-
-              {/* Dropdown abaixo com scroll (Fiel ao print) */}
-              {abertoDropdown === "fases" && (
-                <div className="absolute top-full left-0 z-30 mt-1.5 w-full min-w-[210px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
-                  <div className="max-h-40 overflow-y-auto py-1">
-                    {FASES_JOGO_OPCOES.map((opcao) => {
-                      const selecionado = fasesJogo.includes(opcao);
-                      return (
-                        <div
-                          key={opcao}
-                          onClick={() =>
-                            toggleItemLista(fasesJogo, setFasesJogo, opcao)
-                          }
-                          className={`flex cursor-pointer items-center justify-between px-3.5 py-2 text-xs transition ${
-                            selecionado
-                              ? "bg-[#0E3A29]/10 font-semibold text-[#0E3A29]"
-                              : "text-[#10281E] hover:bg-[#F5F2EA]"
-                          }`}
-                        >
-                          <span>{opcao}</span>
-                          {selecionado && (
-                            <span className="text-xs font-bold text-[#0E3A29]">
-                              ✓
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <CampoSelecaoMultiplaCriavel
+              idRotulo="rotulo-fases-jogo"
+              rotulo="Fases do Jogo"
+              selecionados={fasesJogo}
+              opcoes={opcoesFases}
+              aberto={abertoDropdown === "fases"}
+              onToggleAberto={() =>
+                setAbertoDropdown(abertoDropdown === "fases" ? null : "fases")
+              }
+              inputValor={inputFase}
+              onChangeInput={setInputFase}
+              onToggleItem={toggleFase}
+              onAdicionar={adicionarFase}
+              carregando={carregandoFases}
+              placeholderInput="Buscar ou cadastrar fase..."
+              ariaLabelBotao="Selecionar ou cadastrar fases do jogo"
+              mensagemCarregando="Carregando fases do jogo..."
+              mensagemVazioBusca="Nenhuma fase encontrada. Clique em Ok para cadastrar."
+              mensagemVazioLista="Nenhuma fase cadastrada. Digite acima e clique em Ok."
+            />
 
             {/* Princípios Táticos */}
             <div className="relative">

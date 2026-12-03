@@ -19,7 +19,9 @@ from .models import (
     AtividadeBiblioteca,
     AtividadeSessao,
     ComportamentoTatico,
+    FaseJogo,
     Sessao,
+    TipologiaAtividade,
     calcular_area_e_dimensao,
     calcular_informacoes_atividades_treino,
     calcular_informacoes_atributos_tecnicos_treino,
@@ -365,6 +367,46 @@ class ComportamentoTaticoAPITest(UsuarioAprovadoMixin, APITestCase):
             get_resp.json()["descricao"],
             "Direcionar o adversário para a linha lateral.",
         )
+
+    def test_cadastrar_e_listar_tipologias_e_fases_personalizadas(self):
+        resp_tip = self.client.post(
+            "/api/treinos/tipologias/",
+            {"nome": "Jogo Reduzido"},
+            format="json",
+        )
+        self.assertEqual(resp_tip.status_code, 201)
+        self.assertEqual(resp_tip.json()["nome"], "Jogo Reduzido")
+
+        resp_fase = self.client.post(
+            "/api/treinos/fases-jogo/",
+            {"nome": "Pressão Alta"},
+            format="json",
+        )
+        self.assertEqual(resp_fase.status_code, 201)
+        self.assertEqual(resp_fase.json()["nome"], "Pressão Alta")
+
+        resp_bib = self.client.post(
+            "/api/treinos/biblioteca/",
+            {
+                "codigo": "JR1",
+                "nome": "4v4 Intensivo",
+                "tipologia": "Jogo Reduzido, Transição Rápida",
+                "tipo_ssp": "Especial",
+                "fases_jogo": ["Pressão Alta", "Bloco Médio"],
+            },
+            format="json",
+        )
+        self.assertEqual(resp_bib.status_code, 201)
+        self.assertEqual(
+            resp_bib.json()["tipologia"], "Jogo Reduzido, Transição Rápida"
+        )
+        self.assertEqual(
+            resp_bib.json()["fases_jogo"], ["Pressão Alta", "Bloco Médio"]
+        )
+        self.assertTrue(
+            TipologiaAtividade.objects.filter(nome="Transição Rápida").exists()
+        )
+        self.assertTrue(FaseJogo.objects.filter(nome="Bloco Médio").exists())
 
     def test_impedir_duplicidade_na_edicao(self):
         ComportamentoTatico.objects.create(nome="Cobertura")
