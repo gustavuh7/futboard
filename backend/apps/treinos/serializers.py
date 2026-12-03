@@ -375,11 +375,12 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             attrs["numero_jogadores"] = None
             return attrs
 
-        campos_espaco = (comprimento, largura, numero_jogadores)
-        algum_preenchido = any(valor is not None for valor in campos_espaco)
-        todos_preenchidos = all(valor is not None for valor in campos_espaco)
+        tem_medida_quadra = comprimento is not None or largura is not None
+        todos_preenchidos = (
+            comprimento is not None and largura is not None and numero_jogadores is not None
+        )
 
-        if algum_preenchido and not todos_preenchidos:
+        if tem_medida_quadra and not todos_preenchidos:
             raise serializers.ValidationError(
                 {
                     "dimensao_espaco": (
@@ -555,11 +556,12 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
             attrs["numero_jogadores"] = None
             return attrs
 
-        campos_espaco = (comprimento, largura, numero_jogadores)
-        algum_preenchido = any(v is not None for v in campos_espaco)
-        todos_preenchidos = all(v is not None for v in campos_espaco)
+        tem_medida_quadra = comprimento is not None or largura is not None
+        todos_preenchidos = (
+            comprimento is not None and largura is not None and numero_jogadores is not None
+        )
 
-        if algum_preenchido and not todos_preenchidos:
+        if tem_medida_quadra and not todos_preenchidos:
             raise serializers.ValidationError(
                 {
                     "dimensao_espaco": (

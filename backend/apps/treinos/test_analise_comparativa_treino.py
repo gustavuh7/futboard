@@ -440,3 +440,32 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(dados_vazio["indicadores"]["numero_sessoes"], 0)
         self.assertTrue(dados_vazio["estado_vazio"])
         self.assertTrue(dados_vazio["mensagem"])
+
+    def test_filtro_dimensao_nao_definido_com_apenas_numero_jogadores(self):
+        macro = Macrociclo.objects.create(
+            nome="Temporada ND", data_inicio="2026-08-01", data_termino="2026-08-31"
+        )
+        meso = self.criar_meso(macro, "Meso ND", "2026-08-01", "2026-08-31")
+        micro = self.criar_micro(meso, "Micro ND", "2026-08-01", "2026-08-07")
+        sessao = self.criar_sessao(micro, "Treino ND", "2026-08-02")
+
+        AtividadeSessao.objects.create(
+            sessao=sessao,
+            ordem=1,
+            tempo=30,
+            codigo="ATV1",
+            nome="Exercício Só Jogadores",
+            tipologia="Rondo",
+            tipo_ssp="Dirigido",
+            orientacao="Aquisição",
+            numero_jogadores=14,
+        )
+
+        resp = self.client.get(
+            self.url, {"macrociclo": macro.pk, "dimensao_espaco": "Não Definido"}
+        )
+        self.assertEqual(resp.status_code, 200)
+        dados = resp.json()
+        self.assertEqual(dados["indicadores"]["minutos_totais_liquidos"], 30)
+        self.assertEqual(dados["indicadores"]["minutos_filtrados"], 30)
+        self.assertEqual(dados["indicadores"]["numero_sessoes"], 1)

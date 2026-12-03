@@ -775,6 +775,70 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         self.assertIsNone(body["area_por_jogador"])
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
 
+    def test_cria_e_edita_apenas_com_numero_jogadores_sem_comprimento_e_largura(self):
+        """Permite cadastrar e editar atividade na biblioteca só com numero_jogadores."""
+        resp_criacao = self.client.post(
+            self.list_url,
+            {
+                "nome": "Atividade Só Jogadores",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+                "orientacao": "Aquisição",
+                "numero_jogadores": 12,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp_criacao.status_code, status.HTTP_201_CREATED)
+        criada = resp_criacao.json()
+        self.assertEqual(criada["numero_jogadores"], 12)
+        self.assertIsNone(criada["comprimento"])
+        self.assertIsNone(criada["largura"])
+        self.assertIsNone(criada["area_por_jogador"])
+        self.assertEqual(criada["dimensao_espaco"], "Não Definido")
+
+        # Edição de atividade que tinha dimensões para remover comprimento e largura
+        atividade = AtividadeBiblioteca.objects.create(
+            nome="Atividade Com Medidas",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            comprimento=20,
+            largura=20,
+            numero_jogadores=8,
+        )
+        self.assertEqual(atividade.dimensao_espaco, "Pequeno")
+
+        resp_edicao = self.client.patch(
+            f"{self.list_url}{atividade.id}/",
+            {
+                "comprimento": None,
+                "largura": None,
+                "numero_jogadores": 10,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp_edicao.status_code, status.HTTP_200_OK)
+        editada = resp_edicao.json()
+        self.assertEqual(editada["numero_jogadores"], 10)
+        self.assertIsNone(editada["comprimento"])
+        self.assertIsNone(editada["largura"])
+        self.assertIsNone(editada["area_por_jogador"])
+        self.assertEqual(editada["dimensao_espaco"], "Não Definido")
+
+    def test_rejeita_numero_jogadores_nao_positivo_sem_comprimento_e_largura(self):
+        """Mantém erro quando numero_jogadores <= 0 mesmo sem comprimento e largura."""
+        resp = self.client.post(
+            self.list_url,
+            {
+                "nome": "Jogadores Zero",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+                "numero_jogadores": 0,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("numero_jogadores", resp.json())
+
     def test_edita_listas_momentos_fases_comportamentos_e_atributos(self):
         """US20: Permite atualizar listas de momentos, fases, comportamentos e atributos."""
         atividade = AtividadeBiblioteca.objects.create(
@@ -1021,6 +1085,82 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertIsNone(data["area_por_jogador"])
         self.assertEqual(data["dimensao_espaco"], "Não Definido")
         self.assertEqual(data["atributos_tecnicos"], ["DomOrient", "Passe Curto"])
+
+    def test_cria_e_edita_atividade_sessao_apenas_com_numero_jogadores(self):
+        """Permite criar e editar atividade da sessão só com numero_jogadores."""
+        resp_create = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "nome": "Sessão Só Jogadores",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+                "ordem": 1,
+                "tempo": 20,
+                "numero_jogadores": 14,
+            },
+            format="json",
+        )
+        self.assertEqual(resp_create.status_code, status.HTTP_201_CREATED)
+        criada = resp_create.json()
+        self.assertEqual(criada["numero_jogadores"], 14)
+        self.assertIsNone(criada["comprimento"])
+        self.assertIsNone(criada["largura"])
+        self.assertIsNone(criada["area_por_jogador"])
+        self.assertEqual(criada["dimensao_espaco"], "Não Definido")
+
+        # Cria com medidas completas (Médio) e depois limpa comprimento e largura
+        resp_medidas = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "nome": "Sessão Com Medidas",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "ordem": 2,
+                "tempo": 15,
+                "comprimento": 30,
+                "largura": 30,
+                "numero_jogadores": 6,
+            },
+            format="json",
+        )
+        self.assertEqual(resp_medidas.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp_medidas.json()["dimensao_espaco"], "Médio")
+
+        resp_patch = self.client.patch(
+            f"{self.list_url}{resp_medidas.json()['id']}/",
+            {
+                "comprimento": None,
+                "largura": None,
+                "numero_jogadores": 12,
+            },
+            format="json",
+        )
+        self.assertEqual(resp_patch.status_code, status.HTTP_200_OK)
+        editada = resp_patch.json()
+        self.assertEqual(editada["numero_jogadores"], 12)
+        self.assertIsNone(editada["comprimento"])
+        self.assertIsNone(editada["largura"])
+        self.assertIsNone(editada["area_por_jogador"])
+        self.assertEqual(editada["dimensao_espaco"], "Não Definido")
+
+    def test_rejeita_atividade_sessao_numero_jogadores_zero_sem_medidas(self):
+        resp = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "nome": "Sessão Jogadores Zero",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+                "ordem": 1,
+                "tempo": 15,
+                "numero_jogadores": 0,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("numero_jogadores", resp.json())
 
     def test_us14_edita_copia_na_sessao_sem_alterar_cf1_na_biblioteca(self):
         post_resp = self.client.post(
@@ -2323,8 +2463,10 @@ class RelatorioSessaoAPITests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(resp2.status_code, status.HTTP_200_OK)
         dados2 = resp2.json()
         self.assertEqual(dados2["sessao"]["total_atividades"], 1)
-        # Espaços de treino permanece vazio (dimensão "Não Definido" ignorada)
-        self.assertTrue(dados2["graficos"]["espacos_treino"]["estado_vazio"])
+        # Espaços de treino contabiliza dimensão "Não Definido"
+        self.assertFalse(dados2["graficos"]["espacos_treino"]["estado_vazio"])
+        self.assertEqual(dados2["graficos"]["espacos_treino"]["total_minutos"], 10)
+        self.assertEqual(dados2["graficos"]["espacos_treino"]["itens"][0]["nome"], "Não Definido")
 
     def test_05_sessao_inexistente_retorna_404(self):
         """5. Retorno 404 Not Found para sessão inexistente."""
@@ -2763,6 +2905,25 @@ class InformacoesEspacoTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(r_grande.status_code, status.HTTP_200_OK)
         self.assertEqual(r_grande.json()["total_dimensoes_utilizadas"], 1)
         self.assertEqual(r_grande.json()["minutos_totais_liquidos"], 229)
+
+    def test_reflete_nao_definido_quando_apenas_numero_jogadores_preenchido(self):
+        AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            nome="Atividade Sem Medidas Quadra",
+            tipologia="Rondo",
+            tipo_ssp="Dirigido",
+            orientacao="Aquisição",
+            ordem=1,
+            tempo=25,
+            numero_jogadores=12,
+        )
+        r_nd = self.client.get(f"{self.url}?espaco=Não Definido")
+        self.assertEqual(r_nd.status_code, status.HTTP_200_OK)
+        data = r_nd.json()
+        self.assertFalse(data["estado_vazio"])
+        self.assertEqual(data["minutos_totais_liquidos"], 25)
+        self.assertEqual(data["espacos"][0]["dimensao_espaco"], "Não Definido")
+        self.assertEqual(data["espacos"][0]["minutos"], 25)
 
         # Filtro por ME2 (apenas S12: 20 min Não Definido líquido + 20 min Médio = 40 min)
         r_me2 = self.client.get(f"{self.url}?mesociclo={self.me2.id}")

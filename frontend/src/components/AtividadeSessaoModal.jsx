@@ -242,6 +242,10 @@ export default function AtividadeSessaoModal({
       return `${Math.round(area)} m² / ${dimensao}`;
     }
 
+    if (comprimento === "" && largura === "" && j > 0) {
+      return "Não Definido";
+    }
+
     return "—";
   }, [comprimento, largura, numeroJogadores]);
 
@@ -651,16 +655,17 @@ export default function AtividadeSessaoModal({
     const l = largura !== "" ? parseFloat(largura) : null;
     const j = numeroJogadores !== "" ? parseInt(numeroJogadores, 10) : null;
 
-    const algumPreenchido = c !== null || l !== null || j !== null;
+    const temMedidaQuadra = c !== null || l !== null;
     const todosPreenchidos = c !== null && l !== null && j !== null;
 
-    if (algumPreenchido && !todosPreenchidos) {
+    if (temMedidaQuadra && !todosPreenchidos) {
       return false;
     }
 
     if (
-      todosPreenchidos &&
-      (isNaN(c) || isNaN(l) || isNaN(j) || c <= 0 || l <= 0 || j <= 0)
+      (c !== null && (isNaN(c) || c <= 0)) ||
+      (l !== null && (isNaN(l) || l <= 0)) ||
+      (j !== null && (isNaN(j) || j <= 0))
     ) {
       return false;
     }
@@ -696,21 +701,25 @@ export default function AtividadeSessaoModal({
       return;
     }
 
-    const c = comprimento ? parseFloat(comprimento) : null;
-    const l = largura ? parseFloat(largura) : null;
-    const j = numeroJogadores ? parseInt(numeroJogadores, 10) : null;
+    const c = comprimento !== "" ? parseFloat(comprimento) : null;
+    const l = largura !== "" ? parseFloat(largura) : null;
+    const j = numeroJogadores !== "" ? parseInt(numeroJogadores, 10) : null;
 
-    const algumPreenchido = c !== null || l !== null || j !== null;
+    const temMedidaQuadra = c !== null || l !== null;
     const todosPreenchidos = c !== null && l !== null && j !== null;
 
-    if (algumPreenchido && !todosPreenchidos) {
+    if (temMedidaQuadra && !todosPreenchidos) {
       setErro(
         "Para calcular a área e dimensão, preencha Comprimento, Largura e Nº de jogadores.",
       );
       return;
     }
 
-    if (todosPreenchidos && (c <= 0 || l <= 0 || j <= 0)) {
+    if (
+      (c !== null && (isNaN(c) || c <= 0)) ||
+      (l !== null && (isNaN(l) || l <= 0)) ||
+      (j !== null && (isNaN(j) || j <= 0))
+    ) {
       setErro("Comprimento, largura e número de jogadores devem ser maiores que zero.");
       return;
     }

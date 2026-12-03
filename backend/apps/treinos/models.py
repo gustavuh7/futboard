@@ -499,36 +499,40 @@ class AtividadeBiblioteca(models.Model):
             self.area_por_jogador = None
             self.dimensao_espaco = "Não Definido"
         else:
-            campos_espaco = (self.comprimento, self.largura, self.numero_jogadores)
-            algum_preenchido = any(valor is not None for valor in campos_espaco)
-            todos_preenchidos = all(valor is not None for valor in campos_espaco)
+            tem_medida_quadra = self.comprimento is not None or self.largura is not None
+            todos_preenchidos = (
+                self.comprimento is not None
+                and self.largura is not None
+                and self.numero_jogadores is not None
+            )
 
-            if algum_preenchido and not todos_preenchidos:
+            if tem_medida_quadra and not todos_preenchidos:
                 erros["dimensao_espaco"] = (
                     "Para calcular a área e a dimensão do espaço, informe comprimento, "
                     "largura e número de jogadores."
                 )
-            elif todos_preenchidos:
-                if self.comprimento <= 0:
+            else:
+                if self.comprimento is not None and self.comprimento <= 0:
                     erros["comprimento"] = "O comprimento deve ser maior que zero."
-                if self.largura <= 0:
+                if self.largura is not None and self.largura <= 0:
                     erros["largura"] = "A largura deve ser maior que zero."
-                if self.numero_jogadores <= 0:
+                if self.numero_jogadores is not None and self.numero_jogadores <= 0:
                     erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
 
                 if not erros:
-                    self.area_por_jogador = (
-                        self.comprimento * self.largura
-                    ) / self.numero_jogadores
-                    if self.area_por_jogador <= 100:
-                        self.dimensao_espaco = "Pequeno"
-                    elif self.area_por_jogador <= 200:
-                        self.dimensao_espaco = "Médio"
+                    if todos_preenchidos:
+                        self.area_por_jogador = (
+                            self.comprimento * self.largura
+                        ) / self.numero_jogadores
+                        if self.area_por_jogador <= 100:
+                            self.dimensao_espaco = "Pequeno"
+                        elif self.area_por_jogador <= 200:
+                            self.dimensao_espaco = "Médio"
+                        else:
+                            self.dimensao_espaco = "Grande"
                     else:
-                        self.dimensao_espaco = "Grande"
-            else:
-                self.area_por_jogador = None
-                self.dimensao_espaco = "Não Definido"
+                        self.area_por_jogador = None
+                        self.dimensao_espaco = "Não Definido"
 
         if erros:
             raise ValidationError(erros)
@@ -677,26 +681,33 @@ class AtividadeSessao(models.Model):
             self.area_por_jogador = None
             self.dimensao_espaco = "Não Definido"
         else:
-            campos = (self.comprimento, self.largura, self.numero_jogadores)
-            if any(v is not None for v in campos) and not all(v is not None for v in campos):
+            tem_medida_quadra = self.comprimento is not None or self.largura is not None
+            todos_preenchidos = (
+                self.comprimento is not None
+                and self.largura is not None
+                and self.numero_jogadores is not None
+            )
+
+            if tem_medida_quadra and not todos_preenchidos:
                 erros["dimensao_espaco"] = (
                     "Para calcular a área e a dimensão do espaço, informe comprimento, "
                     "largura e número de jogadores."
                 )
-            elif all(v is not None for v in campos):
-                if self.comprimento <= 0:
+            else:
+                if self.comprimento is not None and self.comprimento <= 0:
                     erros["comprimento"] = "O comprimento deve ser maior que zero."
-                if self.largura <= 0:
+                if self.largura is not None and self.largura <= 0:
                     erros["largura"] = "A largura deve ser maior que zero."
-                if self.numero_jogadores <= 0:
+                if self.numero_jogadores is not None and self.numero_jogadores <= 0:
                     erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
                 if not erros:
-                    self.area_por_jogador, self.dimensao_espaco = calcular_area_e_dimensao(
-                        self.comprimento, self.largura, self.numero_jogadores
-                    )
-            else:
-                self.area_por_jogador = None
-                self.dimensao_espaco = "Não Definido"
+                    if todos_preenchidos:
+                        self.area_por_jogador, self.dimensao_espaco = calcular_area_e_dimensao(
+                            self.comprimento, self.largura, self.numero_jogadores
+                        )
+                    else:
+                        self.area_por_jogador = None
+                        self.dimensao_espaco = "Não Definido"
 
         if erros:
             raise ValidationError(erros)
@@ -1636,15 +1647,15 @@ def gerar_dados_relatorio_sessao(sessao):
             agrupado_atributos[chave_a]["minutos"] += tempo
             agrupado_atributos[chave_a]["execucoes"] += 1
 
-        # 5. Gráfico de Espaços de Treino (ignora "Não Definido")
-        dimensao = getattr(atv, "dimensao_espaco", "") or ""
-        if dimensao and dimensao != "Não Definido":
+        # 5. Gráfico de Espaços de Treino
+        dimensao = getattr(atv, "dimensao_espaco", "") or "Não Definido"
+        if dimensao:
             chave_dim = dimensao.lower()
             if chave_dim not in agrupado_espacos:
                 agrupado_espacos[chave_dim] = {
                     "id": f"espacos_treino-{chave_dim}",
-                    "codigo": dimensao[:3].upper(),
-                    "nome": f"Espaço {dimensao}",
+                    "codigo": "ND" if dimensao == "Não Definido" else dimensao[:3].upper(),
+                    "nome": "Não Definido" if dimensao == "Não Definido" else f"Espaço {dimensao}",
                     "minutos": 0,
                     "execucoes": 0,
                 }
