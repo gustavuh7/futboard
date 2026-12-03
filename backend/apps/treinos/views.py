@@ -12,7 +12,6 @@ from apps.ciclos.models import Macrociclo
 
 from .analise_comparativa import calcular_analise_comparativa_treino
 from .models import (
-    SIGLAS_POR_TIPOLOGIA,
     TIPOLOGIAS_MAPA,
     AtividadeBiblioteca,
     AtividadeSessao,
@@ -273,20 +272,20 @@ def filtrar_atividades_sessao_por_parametros(queryset, query_params):
         texto_tip = " ".join(str(tipologia).split())
         sigla_upper = texto_tip.upper()
         if sigla_upper in TIPOLOGIAS_MAPA:
-            queryset = queryset.filter(tipologia=TIPOLOGIAS_MAPA[sigla_upper])
-        else:
-            tipologia_norm = normalizar_nome_comportamento(texto_tip)
-            correspondente = next(
-                (
-                    nome
-                    for nome in SIGLAS_POR_TIPOLOGIA
-                    if normalizar_nome_comportamento(nome) == tipologia_norm
-                ),
-                None,
+            texto_tip = TIPOLOGIAS_MAPA[sigla_upper]
+        tipologia_norm = normalizar_nome_comportamento(texto_tip)
+        ids_correspondentes = [
+            atv_id
+            for atv_id, tip_valor in queryset.values_list("id", "tipologia")
+            if any(
+                normalizar_nome_comportamento(parte) == tipologia_norm
+                for parte in str(tip_valor or "").split(",")
+                if parte.strip()
             )
-            if correspondente is None:
-                return queryset.none()
-            queryset = queryset.filter(tipologia=correspondente)
+        ]
+        if not ids_correspondentes:
+            return queryset.none()
+        queryset = queryset.filter(id__in=ids_correspondentes)
 
     tipo_ssp = query_params.get("tipo_ssp")
     if tipo_ssp not in (None, ""):

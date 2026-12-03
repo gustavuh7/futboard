@@ -177,7 +177,7 @@ class ComportamentoTaticoCadastroUnitTests(SimpleTestCase):
         item = ComportamentoTatico(id=7, nome="Pressão Pós-Perda")
         self.assertEqual(
             ComportamentoTaticoSerializer(item).data,
-            {"id": 7, "nome": "Pressão Pós-Perda"},
+            {"id": 7, "nome": "Pressão Pós-Perda", "descricao": ""},
         )
 
     def test_us10_unitario_cenario2_normalizacao_identifica_nomes_duplicados_equivalentes(self):
@@ -516,17 +516,17 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         body = response.json()
-        self.assertEqual(body["codigo"], "CF1")
-        self.assertEqual(body["atividade_ssp"], "CF | G2XG")
+        self.assertEqual(body["codigo"], "ATV1")
+        self.assertEqual(body["atividade_ssp"], "G2XG")
         self.assertEqual(body["tipologia"], "Confrontos")
-        self.assertEqual(body["sigla_tipologia"], "CF")
+        self.assertNotIn("sigla_tipologia", body)
         self.assertEqual(body["tipo_ssp"], "Especial")
         self.assertIsNone(body["area_por_jogador"])
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
         self.assertEqual(AtividadeBiblioteca.objects.count(), 1)
 
-    def test_gera_codigo_sequencial_por_tipologia_e_aceita_sigla(self):
-        """Incrementa o código por tipologia (JC1, JC2) e aceita sigla na entrada."""
+    def test_gera_codigo_sequencial_interno_atv_sem_sigla(self):
+        """Incrementa o código interno (ATV1, ATV2) sem depender de sigla de tipologia."""
         r1 = self.client.post(
             self.list_url,
             {
@@ -539,8 +539,8 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         r2 = self.client.post(
             self.list_url,
             {
-                "nome": "JC | AlemRecPosPerd",
-                "tipologia": "Jogo Condicionante",
+                "nome": "AlemRecPosPerd",
+                "tipologia": "Tipologia Personalizada",
                 "tipo_ssp": "Especial",
             },
             content_type="application/json",
@@ -548,10 +548,12 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
         self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(r1.json()["codigo"], "JC1")
-        self.assertEqual(r1.json()["atividade_ssp"], "JC | RecPosPerd")
-        self.assertEqual(r2.json()["codigo"], "JC2")
-        self.assertEqual(r2.json()["atividade_ssp"], "JC | AlemRecPosPerd")
+        self.assertEqual(r1.json()["codigo"], "ATV1")
+        self.assertEqual(r1.json()["tipologia"], "Jogo Condicionante")
+        self.assertEqual(r1.json()["atividade_ssp"], "RecPosPerd")
+        self.assertEqual(r2.json()["codigo"], "ATV2")
+        self.assertEqual(r2.json()["tipologia"], "Tipologia Personalizada")
+        self.assertEqual(r2.json()["atividade_ssp"], "AlemRecPosPerd")
 
     def test_permite_codigo_customizado_como_ec1_da_planilha(self):
         """Suporta o caso EC1 (Jogo Condicionante Competitivo com ID EC1 na planilha)."""
@@ -559,7 +561,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
             self.list_url,
             {
                 "codigo": "EC1",
-                "nome": "JC | 2Eq MeioCampo",
+                "nome": "2Eq MeioCampo",
                 "tipologia": "Jogo Condicionante",
                 "tipo_ssp": "Competitivo",
             },
@@ -568,7 +570,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.json()["codigo"], "EC1")
-        self.assertEqual(response.json()["atividade_ssp"], "JC | 2Eq MeioCampo")
+        self.assertEqual(response.json()["atividade_ssp"], "2Eq MeioCampo")
 
     def test_calcula_area_e_classifica_espaco_pequeno_medio_grande(self):
         """Valida RN01 e RN02 com os valores exatos da planilha (CF1, JC1, JS1)."""
@@ -643,7 +645,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         body = response.json()
-        self.assertEqual(body["codigo"], "DP1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertIsNone(body["area_por_jogador"])
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
         self.assertEqual(body["atributos_tecnicos"], ["DomOrient"])
@@ -671,7 +673,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         body = response.json()
-        self.assertEqual(body["codigo"], "DPD1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertEqual(body["fases_jogo"], ["1ª Construção", "2ª Construção"])
         self.assertEqual(body["comportamentos"], ["CoordLinDef", "DefCruz"])
         self.assertEqual(len(body["atributos_tecnicos"]), 3)
@@ -713,9 +715,9 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         body = response.json()
-        self.assertEqual(body["codigo"], "CF1")
+        self.assertEqual(body["codigo"], "ATV1")
         self.assertEqual(body["nome"], "G2XG | Rodízio 30s")
-        self.assertEqual(body["atividade_ssp"], "CF | G2XG | Rodízio 30s")
+        self.assertEqual(body["atividade_ssp"], "G2XG | Rodízio 30s")
         self.assertEqual(body["tipo_ssp"], "Competitivo")
 
     def test_edita_medidas_recalculando_area_e_dimensao_espaco(self):
@@ -996,7 +998,7 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
-        self.assertEqual(data["codigo"], "JC1")
+        self.assertEqual(data["codigo"], "ATV2")
         self.assertEqual(data["nome"], "RecPosPerd")
         self.assertEqual(data["tipologia"], "Jogo Condicionante")
         self.assertAlmostEqual(data["area_por_jogador"], 50 * 50 / 18)
@@ -1014,7 +1016,7 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         data = response.json()
-        self.assertEqual(data["codigo"], "DP1")
+        self.assertEqual(data["codigo"], "ATV3")
         self.assertEqual(data["orientacao"], "PDI")
         self.assertIsNone(data["area_por_jogador"])
         self.assertEqual(data["dimensao_espaco"], "Não Definido")
@@ -1423,7 +1425,7 @@ class InformacoesAtividadesTreinoUnitTests(SimpleTestCase):
         )
 
     def test_us24_unitario_propriedades_sigla_tipologia_e_atividade_ssp(self):
-        """Valida unitariamente a formatação de sigla_tipologia e atividade_ssp sem duplicar prefixo."""
+        """Valida que sigla_tipologia permanece vazia e atividade_ssp retorna apenas o nome limpo."""
         atv_sem_prefixo = AtividadeSessao(
             codigo="CF1",
             nome="G2XG",
@@ -1432,19 +1434,19 @@ class InformacoesAtividadesTreinoUnitTests(SimpleTestCase):
             ordem=1,
             tempo=29,
         )
-        self.assertEqual(atv_sem_prefixo.sigla_tipologia, "CF")
-        self.assertEqual(atv_sem_prefixo.atividade_ssp, "CF | G2XG")
+        self.assertEqual(atv_sem_prefixo.sigla_tipologia, "")
+        self.assertEqual(atv_sem_prefixo.atividade_ssp, "G2XG")
 
-        atv_com_prefixo = AtividadeSessao(
+        atv_com_nome = AtividadeSessao(
             codigo="EC1",
-            nome="JC | 2Eq MeioCampo",
+            nome="2Eq MeioCampo",
             tipologia="Jogo Condicionante",
             tipo_ssp="Competitivo",
             ordem=2,
             tempo=16,
         )
-        self.assertEqual(atv_com_prefixo.sigla_tipologia, "JC")
-        self.assertEqual(atv_com_prefixo.atividade_ssp, "JC | 2Eq MeioCampo")
+        self.assertEqual(atv_com_nome.sigla_tipologia, "")
+        self.assertEqual(atv_com_nome.atividade_ssp, "2Eq MeioCampo")
 
     def test_us24_unitario_identificador_atividade_distinta(self):
         """Valida unitariamente a chave de identificação de atividade por código, biblioteca ou nome manual."""
@@ -1566,7 +1568,7 @@ class InformacoesAtividadesTreinoUnitTests(SimpleTestCase):
         # Ranking de atividades: CD1 em 1º lugar com 61 min e 2 execuções em 2 sessões
         lider = resultado["atividades"][0]
         self.assertEqual(lider["codigo"], "CD1")
-        self.assertEqual(lider["atividade_ssp"], "CD | 5Corredores")
+        self.assertEqual(lider["atividade_ssp"], "5Corredores")
         self.assertEqual(lider["minutos"], 61)
         self.assertEqual(lider["execucoes"], 2)
         self.assertEqual(lider["sessoes_distintas"], 2)
@@ -1956,7 +1958,7 @@ class InformacoesAtividadesTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         # Atividade com maior minutagem na planilha: CD1 (28 + 33 = 61 min)
         primeira_atv = data["atividades"][0]
         self.assertEqual(primeira_atv["codigo"], "CD1")
-        self.assertEqual(primeira_atv["atividade_ssp"], "CD | 5Corredores")
+        self.assertEqual(primeira_atv["atividade_ssp"], "5Corredores")
         self.assertEqual(primeira_atv["minutos"], 61)
         self.assertEqual(primeira_atv["execucoes"], 2)
         self.assertEqual(primeira_atv["sessoes_distintas"], 2)

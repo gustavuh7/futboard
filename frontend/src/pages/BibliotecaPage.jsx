@@ -4,20 +4,6 @@ import AtividadeBibliotecaCard from "../components/AtividadeBibliotecaCard.jsx";
 import AtividadeBibliotecaModal from "../components/AtividadeBibliotecaModal.jsx";
 import api from "../services/api.js";
 
-const TIPOLOGIAS_SIGLAS = {
-  Confrontos: "CF",
-  "Jogo Condicionante": "JC",
-  "Jogo de Posse": "JP",
-  Rondo: "RD",
-  "Jogo Setorial": "JS",
-  Situacional: "SIT",
-  "Dinâmica de Passe": "DP",
-  "Dinâmica de Finalização": "DF",
-  "Dinâmica ProtDef": "DPD",
-  "Coletivo Direcionado": "CD",
-  "Jogo de Bola Parada": "JBP",
-};
-
 export default function BibliotecaPage({ onSelectNav }) {
   const [atividades, setAtividades] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -82,9 +68,6 @@ export default function BibliotecaPage({ onSelectNav }) {
             throw apiErr;
           }
 
-          const sigla =
-            TIPOLOGIAS_SIGLAS[dados.tipologia] ||
-            dados.tipologia.slice(0, 2).toUpperCase();
           const area =
             dados.comprimento && dados.largura && dados.numero_jogadores
               ? (dados.comprimento * dados.largura) / dados.numero_jogadores
@@ -101,8 +84,7 @@ export default function BibliotecaPage({ onSelectNav }) {
           atividadeAtualizada = {
             id,
             ...dados,
-            atividade_ssp: `${sigla} | ${dados.nome}`,
-            sigla_tipologia: sigla,
+            atividade_ssp: dados.nome,
             area_por_jogador: area,
             dimensao_espaco: dimensao,
           };
@@ -133,10 +115,7 @@ export default function BibliotecaPage({ onSelectNav }) {
           atividades.length > 0
             ? Math.max(...atividades.map((a) => a.id || 0)) + 1
             : 1;
-        const sigla =
-          TIPOLOGIAS_SIGLAS[dados.tipologia] ||
-          dados.tipologia.slice(0, 2).toUpperCase();
-        const codigo = `${sigla}${proximoId}`;
+        const codigo = `ATV${proximoId}`;
         const area =
           dados.comprimento && dados.largura && dados.numero_jogadores
             ? (dados.comprimento * dados.largura) / dados.numero_jogadores
@@ -153,9 +132,8 @@ export default function BibliotecaPage({ onSelectNav }) {
           id: proximoId,
           codigo,
           nome: dados.nome,
-          atividade_ssp: `${sigla} | ${dados.nome}`,
+          atividade_ssp: dados.nome,
           tipologia: dados.tipologia,
-          sigla_tipologia: sigla,
           tipo_ssp: dados.tipo_ssp,
           orientacao: dados.orientacao,
           comprimento: dados.comprimento,

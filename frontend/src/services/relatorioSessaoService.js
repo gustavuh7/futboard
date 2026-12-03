@@ -272,9 +272,7 @@ export function agruparAtividadesSessao(atividades = []) {
 
     const codigo = String(atv.codigo || "").trim().toUpperCase();
     const nome = String(atv.nome || atv.atividade_ssp || "").trim();
-    const rotuloBase =
-      atv.atividade_ssp ||
-      (codigo && nome ? `${codigo} | ${nome}` : nome || codigo || `Atividade ${idx + 1}`);
+    const rotuloBase = nome || `Atividade ${idx + 1}`;
     const chave = (codigo || nome || `atv-${idx}`).toLowerCase();
 
     const tempo = Math.max(0, Number(atv.tempo ?? atv.minutos ?? 0) || 0);
@@ -891,13 +889,8 @@ export async function montarDadosRelatorioSessao(
         ordem: atv.ordem ?? idx + 1,
         codigo: String(atv.codigo || "").trim().toUpperCase(),
         nome: String(atv.nome || atv.atividade_ssp || `Atividade ${idx + 1}`).trim(),
-        atividadeSsp:
-          atv.atividade_ssp ||
-          (atv.sigla_tipologia && atv.nome
-            ? `${atv.sigla_tipologia} | ${atv.nome}`
-            : atv.nome || `Atividade ${idx + 1}`),
+        atividadeSsp: String(atv.nome || atv.atividade_ssp || `Atividade ${idx + 1}`).trim(),
         tipologia: String(atv.tipologia || "Não informada").trim(),
-        siglaTipologia: String(atv.sigla_tipologia || "").trim(),
         tipoSsp: String(atv.tipo_ssp || "Não informado").trim(),
         tempo: Math.max(0, Number(atv.tempo ?? atv.minutos ?? 0) || 0),
         dimensaoEspaco: resolverDimensaoEspacoAtividade(atv),

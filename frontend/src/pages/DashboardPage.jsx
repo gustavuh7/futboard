@@ -252,11 +252,8 @@ function calcularInformacoesAtividadesLocais(todasSessoes, filtros = {}) {
         agrupado[chave] = {
           codigo: codigo,
           nome: nome,
-          atividade_ssp:
-            atv.atividade_ssp ||
-            (atv.sigla_tipologia ? `${atv.sigla_tipologia} | ${nome}` : nome || chave),
+          atividade_ssp: nome || chave,
           tipologia: atv.tipologia || "",
-          sigla_tipologia: atv.sigla_tipologia || "",
           tipo_ssp: atv.tipo_ssp || "",
           minutos: 0,
           execucoes: 0,
@@ -782,13 +779,20 @@ export default function DashboardPage({ onSelectNav }) {
       todasAtividadesBanco.forEach((atv) => {
         if (!atv || typeof atv !== "object") return;
 
-        const tip = String(atv.tipologia || "").trim();
-        const sigla = String(atv.sigla_tipologia || "").trim();
-        if (tip && !setTipologias.has(tip)) {
-          setTipologias.set(tip, {
-            valor: tip,
-            label: sigla ? `${sigla} — ${tip}` : tip,
-          });
+        const tipBruto = String(atv.tipologia || "").trim();
+        if (tipBruto) {
+          tipBruto
+            .split(",")
+            .map((parte) => parte.replace(/\s+/g, " ").trim())
+            .filter(Boolean)
+            .forEach((tip) => {
+              if (!setTipologias.has(tip)) {
+                setTipologias.set(tip, {
+                  valor: tip,
+                  label: tip,
+                });
+              }
+            });
         }
 
         const { dimensao } = classificarDimensaoEspaco(atv);

@@ -23,18 +23,18 @@ function normalizarTexto(valor) {
     .toLowerCase();
 }
 
-const TIPOLOGIAS = [
-  { valor: "Confrontos", sigla: "CF" },
-  { valor: "Jogo Condicionante", sigla: "JC" },
-  { valor: "Jogo de Posse", sigla: "JP" },
-  { valor: "Rondo", sigla: "RD" },
-  { valor: "Jogo Setorial", sigla: "JS" },
-  { valor: "Situacional", sigla: "SIT" },
-  { valor: "Dinâmica de Passe", sigla: "DP" },
-  { valor: "Dinâmica de Finalização", sigla: "DF" },
-  { valor: "Dinâmica ProtDef", sigla: "DPD" },
-  { valor: "Coletivo Direcionado", sigla: "CD" },
-  { valor: "Jogo de Bola Parada", sigla: "JBP" },
+const TIPOLOGIAS_PADRAO = [
+  "Confrontos",
+  "Jogo Condicionante",
+  "Jogo de Posse",
+  "Rondo",
+  "Jogo Setorial",
+  "Situacional",
+  "Dinâmica de Passe",
+  "Dinâmica de Finalização",
+  "Dinâmica ProtDef",
+  "Coletivo Direcionado",
+  "Jogo de Bola Parada",
 ];
 
 const TIPOS_SSP = ["Especial", "Dirigido", "Competitivo"];
@@ -347,7 +347,7 @@ export default function AtividadeBibliotecaModal({
               .map((item) => (typeof item === "string" ? item : item?.nome))
               .filter(Boolean)
           : [];
-        const base = lista.length > 0 ? lista : TIPOLOGIAS.map((t) => t.valor);
+        const base = lista.length > 0 ? lista : TIPOLOGIAS_PADRAO;
         setTipologiasCatalogo(
           [...new Set(base)].sort((a, b) => a.localeCompare(b, "pt-BR")),
         );
@@ -355,9 +355,7 @@ export default function AtividadeBibliotecaModal({
       .catch(() => {
         if (ativo) {
           setTipologiasCatalogo(
-            TIPOLOGIAS.map((t) => t.valor).sort((a, b) =>
-              a.localeCompare(b, "pt-BR"),
-            ),
+            [...TIPOLOGIAS_PADRAO].sort((a, b) => a.localeCompare(b, "pt-BR")),
           );
         }
       })
@@ -425,13 +423,6 @@ export default function AtividadeBibliotecaModal({
     return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [fasesCatalogo, fasesJogo]);
 
-  const sugerirCodigoSeNecessario = (novaTipologia) => {
-    const item = TIPOLOGIAS.find((t) => t.valor === novaTipologia);
-    if (item && (!codigo || TIPOLOGIAS.some((t) => codigo.startsWith(t.sigla)))) {
-      setCodigo(`${item.sigla}1`);
-    }
-  };
-
   const toggleTipologia = (nomeItem) => {
     const chave = normalizarTexto(nomeItem);
     setErro("");
@@ -440,11 +431,7 @@ export default function AtividadeBibliotecaModal({
         tipologiasSelecionadas.filter((item) => normalizarTexto(item) !== chave),
       );
     } else {
-      const atualizadas = [...tipologiasSelecionadas, nomeItem];
-      setTipologiasSelecionadas(atualizadas);
-      if (atualizadas.length === 1) {
-        sugerirCodigoSeNecessario(nomeItem);
-      }
+      setTipologiasSelecionadas([...tipologiasSelecionadas, nomeItem]);
     }
   };
 
@@ -459,11 +446,7 @@ export default function AtividadeBibliotecaModal({
     const nomeFinal = existente || texto;
 
     if (!tipologiasSelecionadas.some((item) => normalizarTexto(item) === chave)) {
-      const atualizadas = [...tipologiasSelecionadas, nomeFinal];
-      setTipologiasSelecionadas(atualizadas);
-      if (atualizadas.length === 1) {
-        sugerirCodigoSeNecessario(nomeFinal);
-      }
+      setTipologiasSelecionadas([...tipologiasSelecionadas, nomeFinal]);
     }
 
     if (!tipologiasCatalogo.some((item) => normalizarTexto(item) === chave)) {
@@ -624,8 +607,7 @@ export default function AtividadeBibliotecaModal({
     if (
       !nome.trim() ||
       !tipoSsp ||
-      tipologiasSelecionadas.length === 0 ||
-      !codigo.trim()
+      tipologiasSelecionadas.length === 0
     ) {
       return false;
     }
@@ -653,7 +635,6 @@ export default function AtividadeBibliotecaModal({
     nome,
     tipoSsp,
     tipologiasSelecionadas,
-    codigo,
     comprimento,
     largura,
     numeroJogadores,
@@ -667,11 +648,6 @@ export default function AtividadeBibliotecaModal({
 
     if (!nome.trim()) {
       setErro("O campo Nome da Atividade (SSP) é obrigatório.");
-      return;
-    }
-
-    if (!codigo.trim()) {
-      setErro("O campo Código da Atividade é obrigatório.");
       return;
     }
 
@@ -798,24 +774,7 @@ export default function AtividadeBibliotecaModal({
 
           {/* LINHA 1 */}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-            <div>
-              <label
-                htmlFor="campo-codigo"
-                className="mb-1 block text-xs font-medium text-[#10281E]"
-              >
-                Código da Atividade <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="campo-codigo"
-                type="text"
-                value={codigo}
-                onChange={(e) => setCodigo(e.target.value)}
-                placeholder="JS2"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
-              />
-            </div>
-
-            <div>
+            <div className="sm:col-span-2">
               <label
                 htmlFor="campo-nome"
                 className="mb-1 block text-xs font-medium text-[#10281E]"
@@ -830,7 +789,7 @@ export default function AtividadeBibliotecaModal({
                   setNome(e.target.value);
                   setErro("");
                 }}
-                placeholder="JS | Cri / Fin"
+                placeholder="Ex.: Jogo de Posse 4x4 + 2"
                 className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
               />
             </div>

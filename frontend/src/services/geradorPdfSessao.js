@@ -234,7 +234,7 @@ function desenharCardGraficoCanvas(ctx, x, y, w, h, dadosGrafico, { tipo = "hori
       );
 
       // Rótulo no eixo X
-      const rotulo = item.codigo || item.rotuloCurto || item.nome;
+      const rotulo = item.nome || item.rotuloCurto || item.codigo;
       ctx.fillStyle = CORES.verdeEscuro;
       ctx.font = '600 11px "Inter", sans-serif';
       ctx.textAlign = "center";
@@ -244,17 +244,6 @@ function desenharCardGraficoCanvas(ctx, x, y, w, h, dadosGrafico, { tipo = "hori
         barX + barW / 2,
         axisBottom + 10
       );
-
-      if (item.nome && item.codigo && item.nome !== item.codigo) {
-        const subNome = item.nome.replace(new RegExp(`^${item.codigo}\\s*\\|\\s*`, "i"), "");
-        ctx.fillStyle = CORES.cinzaOliva;
-        ctx.font = '400 10px "Inter", sans-serif';
-        ctx.fillText(
-          truncarTextoCanvas(ctx, subNome, slotW - 2),
-          barX + barW / 2,
-          axisBottom + 25
-        );
-      }
     });
 
     ctx.restore();
@@ -642,13 +631,13 @@ function renderizarPaginasRelatorioCanvas(dadosRelatorio) {
       c.font = '700 13px "JetBrains Mono", monospace';
       c.textAlign = "left";
       c.textBaseline = "middle";
-      const prefixo = `#${atv.ordem || idx + 1}  ${atv.codigo ? `[${atv.codigo}]` : ""}`;
+      const prefixo = `#${atv.ordem || idx + 1}`;
       c.fillText(prefixo, MARGIN_X + 16, rowY + 16);
 
       c.font = '600 14px "Inter", sans-serif';
       c.fillText(
-        truncarTextoCanvas(c, `${atv.nome} · ${atv.tipologia} (${atv.tipoSsp})`, 580),
-        MARGIN_X + 135,
+        truncarTextoCanvas(c, `${atv.nome} · ${atv.tipologia} (${atv.tipoSsp})`, 660),
+        MARGIN_X + 60,
         rowY + 16
       );
 

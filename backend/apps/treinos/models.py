@@ -459,32 +459,24 @@ class AtividadeBiblioteca(models.Model):
 
     @property
     def sigla_tipologia(self):
-        return SIGLAS_POR_TIPOLOGIA.get(self.tipologia, "")
+        return ""
 
     @property
     def atividade_ssp(self):
-        sigla = self.sigla_tipologia
-        nome_limpo = (self.nome or "").strip()
-        if not sigla:
-            return nome_limpo
-        padrao_prefixo = re.compile(rf"^{re.escape(sigla)}\s*\|\s*", re.IGNORECASE)
-        if padrao_prefixo.match(nome_limpo):
-            corpo = padrao_prefixo.sub("", nome_limpo).strip()
-            return f"{sigla} | {corpo}"
-        return f"{sigla} | {nome_limpo}"
+        return (self.nome or "").strip()
 
     def _gerar_proximo_codigo(self):
-        sigla = self.sigla_tipologia or "ATV"
-        padrao = re.compile(rf"^{re.escape(sigla)}(\d+)$", re.IGNORECASE)
+        prefixo = "ATV"
+        padrao = re.compile(rf"^{prefixo}(\d+)$", re.IGNORECASE)
         existentes = AtividadeBiblioteca.objects.filter(
-            codigo__istartswith=sigla
+            codigo__istartswith=prefixo
         ).values_list("codigo", flat=True)
         maior = 0
         for cod in existentes:
             match = padrao.match(cod)
             if match:
                 maior = max(maior, int(match.group(1)))
-        return f"{sigla}{maior + 1}"
+        return f"{prefixo}{maior + 1}"
 
     def clean(self):
         super().clean()
@@ -660,19 +652,11 @@ class AtividadeSessao(models.Model):
 
     @property
     def sigla_tipologia(self):
-        return SIGLAS_POR_TIPOLOGIA.get(self.tipologia, "")
+        return ""
 
     @property
     def atividade_ssp(self):
-        sigla = self.sigla_tipologia
-        nome_limpo = (self.nome or "").strip()
-        if not sigla:
-            return nome_limpo
-        padrao_prefixo = re.compile(rf"^{re.escape(sigla)}\s*\|\s*", re.IGNORECASE)
-        if padrao_prefixo.match(nome_limpo):
-            corpo = padrao_prefixo.sub("", nome_limpo).strip()
-            return f"{sigla} | {corpo}"
-        return f"{sigla} | {nome_limpo}"
+        return (self.nome or "").strip()
 
     def clean(self):
         super().clean()
@@ -910,7 +894,6 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
                 "nome": atv.nome,
                 "atividade_ssp": atv.atividade_ssp,
                 "tipologia": atv.tipologia,
-                "sigla_tipologia": atv.sigla_tipologia,
                 "tipo_ssp": atv.tipo_ssp,
                 "minutos": 0,
                 "execucoes": 0,
@@ -926,7 +909,6 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
         if tipologia not in agrupado_tipologias:
             agrupado_tipologias[tipologia] = {
                 "tipologia": tipologia,
-                "sigla_tipologia": atv.sigla_tipologia,
                 "minutos": 0,
                 "execucoes": 0,
                 "chaves_atividades": set(),
@@ -1008,7 +990,6 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
                 "nome": atv.nome,
                 "atividade_ssp": atv.atividade_ssp,
                 "tipologia": atv.tipologia,
-                "sigla_tipologia": atv.sigla_tipologia,
                 "tipo_ssp": atv.tipo_ssp,
                 "orientacao": atv.orientacao,
                 "tempo": atv.tempo,
@@ -1029,7 +1010,6 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
                 "nome": item["nome"],
                 "atividade_ssp": item["atividade_ssp"],
                 "tipologia": item["tipologia"],
-                "sigla_tipologia": item["sigla_tipologia"],
                 "tipo_ssp": item["tipo_ssp"],
                 "minutos": minutos,
                 "percentual_tempo": (
@@ -1056,7 +1036,6 @@ def calcular_informacoes_atividades_treino(atividades_queryset):
         lista_tipologias.append(
             {
                 "tipologia": item["tipologia"],
-                "sigla_tipologia": item["sigla_tipologia"],
                 "minutos": minutos,
                 "percentual_tempo": (
                     round((minutos / minutos_totais_atividades) * 100, 2)
@@ -1561,7 +1540,7 @@ def gerar_dados_relatorio_sessao(sessao):
         nome_atv = getattr(atv, "nome", "")
         rotulo_atv = (
             getattr(atv, "atividade_ssp", "")
-            or (f"{codigo_exibicao} | {nome_atv}" if codigo_exibicao and nome_atv else nome_atv)
+            or nome_atv
             or f"Atividade {atv.id}"
         )
 
@@ -1574,7 +1553,6 @@ def gerar_dados_relatorio_sessao(sessao):
                 "nome": nome_atv,
                 "atividade_ssp": rotulo_atv,
                 "tipologia": getattr(atv, "tipologia", ""),
-                "sigla_tipologia": getattr(atv, "sigla_tipologia", ""),
                 "tipo_ssp": getattr(atv, "tipo_ssp", ""),
                 "orientacao": getattr(atv, "orientacao", "") or "",
                 "ordem": ordem,

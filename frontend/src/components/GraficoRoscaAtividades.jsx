@@ -53,7 +53,7 @@ export default function GraficoRoscaAtividades({
       const perc = (item.minutos / totalMinutosCalculado) * 100;
       fatias.push({
         id: `${item.codigo || item.nome || "atv"}-${index}`,
-        rotulo: item.atividade_ssp || item.nome || `Atividade ${index + 1}`,
+        rotulo: item.nome || item.atividade_ssp || `Atividade ${index + 1}`,
         minutos: item.minutos,
         percentual: perc,
         cor: CORES_PALETA[index % CORES_PALETA.length],

@@ -134,7 +134,7 @@ export default function GraficoBarrasAtividades({ atividades = [] }) {
 
               const isHovered = itemHover?.id === (item.codigo || item.nome || index);
               const rotuloExibicao =
-                item.atividade_ssp || item.nome || `Atividade ${index + 1}`;
+                item.nome || item.atividade_ssp || `Atividade ${index + 1}`;
 
               return (
                 <g
