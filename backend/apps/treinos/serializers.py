@@ -742,6 +742,7 @@ class FiltrosAnaliseComparativaSerializer(serializers.Serializer):
     fase_jogo = serializers.CharField(required=False, allow_blank=True)
     principio_tatico = serializers.CharField(required=False, allow_blank=True)
     comportamento = serializers.CharField(required=False, allow_blank=True)
+    atributo_tecnico = serializers.CharField(required=False, allow_blank=True)
 
     def validate_macrociclo(self, valor):
         identificador = int(valor)

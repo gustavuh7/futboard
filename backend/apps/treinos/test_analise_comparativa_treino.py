@@ -111,7 +111,15 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
 
     @staticmethod
     def criar_atividade(
-        sessao, ordem, tempo, codigo, comprimento, momentos=(), fases=(), principios=()
+        sessao,
+        ordem,
+        tempo,
+        codigo,
+        comprimento,
+        momentos=(),
+        fases=(),
+        principios=(),
+        atributos=(),
     ):
         return AtividadeSessao.objects.create(
             sessao=sessao,
@@ -128,6 +136,7 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
             momentos_jogo=list(momentos),
             fases_jogo=list(fases),
             comportamentos=list(principios),
+            atributos_tecnicos=list(atributos),
         )
 
     def setUp(self):
@@ -358,3 +367,76 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         for tipologia in ("jc", " JC ", "Jogo Condicionante"):
             with self.subTest(tipologia=tipologia):
                 self.assertEqual(self.consultar(tipologia=tipologia), esperado)
+
+    def test_filtro_atributo_tecnico_isolado_normalizado_combinado_e_vazio(self):
+        macro = Macrociclo.objects.create(
+            nome="Temporada Atributos", data_inicio="2026-07-01", data_termino="2026-07-31"
+        )
+        meso = self.criar_meso(macro, "Meso Atributos", "2026-07-01", "2026-07-31")
+        micro = self.criar_micro(meso, "Micro Atributos", "2026-07-01", "2026-07-07")
+        sessao_a = self.criar_sessao(micro, "Treino A", "2026-07-02")
+        sessao_b = self.criar_sessao(micro, "Treino B", "2026-07-04")
+
+        self.criar_atividade(
+            sessao_a,
+            1,
+            25,
+            "JC1",
+            30,
+            principios=["Passe Ruptura"],
+            atributos=["Condução", "Passe Longo"],
+        )
+        self.criar_atividade(
+            sessao_b,
+            1,
+            35,
+            "RD1",
+            20,
+            principios=["Pressão Alta"],
+            atributos=["Condução", "Finalização"],
+        )
+
+        # 1. Filtro isolado por atributo_tecnico
+        isolado = self.client.get(
+            self.url, {"macrociclo": macro.pk, "atributo_tecnico": "Condução"}
+        )
+        self.assertEqual(isolado.status_code, 200)
+        dados_isolado = isolado.json()
+        self.assertEqual(dados_isolado["indicadores"]["minutos_totais_liquidos"], 60)
+        self.assertEqual(dados_isolado["indicadores"]["minutos_filtrados"], 60)
+        self.assertEqual(dados_isolado["indicadores"]["numero_sessoes"], 2)
+
+        # 2. Normalização (case-insensitive, sem acento e com espaços extras)
+        normalizado = self.client.get(
+            self.url, {"macrociclo": macro.pk, "atributo_tecnico": "  conducao  "}
+        )
+        self.assertEqual(normalizado.status_code, 200)
+        self.assertEqual(normalizado.json(), dados_isolado)
+
+        # 3. Combinação de atributo_tecnico com outro filtro (tipologia / principio_tatico)
+        combinado = self.client.get(
+            self.url,
+            {
+                "macrociclo": macro.pk,
+                "atributo_tecnico": "Condução",
+                "tipologia": "JC",
+                "principio_tatico": "Passe Ruptura",
+            },
+        )
+        self.assertEqual(combinado.status_code, 200)
+        dados_combinado = combinado.json()
+        self.assertEqual(dados_combinado["indicadores"]["minutos_totais_liquidos"], 60)
+        self.assertEqual(dados_combinado["indicadores"]["minutos_filtrados"], 25)
+        self.assertEqual(dados_combinado["indicadores"]["numero_sessoes"], 1)
+
+        # 4. Cenário sem atividades correspondentes preserva períodos e tempo líquido
+        vazio = self.client.get(
+            self.url, {"macrociclo": macro.pk, "atributo_tecnico": "Cabeceio"}
+        )
+        self.assertEqual(vazio.status_code, 200)
+        dados_vazio = vazio.json()
+        self.assertEqual(dados_vazio["indicadores"]["minutos_totais_liquidos"], 60)
+        self.assertEqual(dados_vazio["indicadores"]["minutos_filtrados"], 0)
+        self.assertEqual(dados_vazio["indicadores"]["numero_sessoes"], 0)
+        self.assertTrue(dados_vazio["estado_vazio"])
+        self.assertTrue(dados_vazio["mensagem"])
