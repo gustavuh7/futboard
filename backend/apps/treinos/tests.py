@@ -20,6 +20,7 @@ from .models import (
     AtividadeSessao,
     ComportamentoTatico,
     FaseJogo,
+    MomentoJogo,
     Sessao,
     TipologiaAtividade,
     calcular_area_e_dimensao,
@@ -407,6 +408,48 @@ class ComportamentoTaticoAPITest(UsuarioAprovadoMixin, APITestCase):
             TipologiaAtividade.objects.filter(nome="Transição Rápida").exists()
         )
         self.assertTrue(FaseJogo.objects.filter(nome="Bloco Médio").exists())
+
+    def test_cadastrar_listar_e_deduplicar_momentos_jogo_personalizados(self):
+        resp_post = self.client.post(
+            "/api/treinos/momentos-jogo/",
+            {"nome": "Pressão Pós-Perda"},
+            format="json",
+        )
+        self.assertEqual(resp_post.status_code, 201)
+        self.assertEqual(resp_post.json()["nome"], "Pressão Pós-Perda")
+
+        # Deduplicação por caixa/acento
+        resp_dup = self.client.post(
+            "/api/treinos/momentos-jogo/",
+            {"nome": "  pressao pos-perda  "},
+            format="json",
+        )
+        self.assertEqual(resp_dup.status_code, 400)
+
+        resp_list = self.client.get("/api/treinos/momentos-jogo/")
+        self.assertEqual(resp_list.status_code, 200)
+        nomes = [item["nome"] for item in resp_list.json()]
+        self.assertIn("Pressão Pós-Perda", nomes)
+
+        # Criação na biblioteca com momento personalizado novo registra no catálogo
+        resp_bib = self.client.post(
+            "/api/treinos/biblioteca/",
+            {
+                "nome": "4v4 Transição",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "momentos_jogo": ["Pressão Pós-Perda", "Organização Defensiva"],
+            },
+            format="json",
+        )
+        self.assertEqual(resp_bib.status_code, 201)
+        self.assertEqual(
+            resp_bib.json()["momentos_jogo"],
+            ["Pressão Pós-Perda", "Organização Defensiva"],
+        )
+        self.assertTrue(
+            MomentoJogo.objects.filter(nome="Organização Defensiva").exists()
+        )
 
     def test_impedir_duplicidade_na_edicao(self):
         ComportamentoTatico.objects.create(nome="Cobertura")
@@ -1161,6 +1204,51 @@ class AtividadeSessaoApiTests(UsuarioAprovadoMixin, APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("numero_jogadores", resp.json())
+
+    def test_cria_e_edita_atividade_sessao_com_momento_jogo_personalizado(self):
+        resp_create = self.client.post(
+            self.list_url,
+            {
+                "sessao": self.sessao.id,
+                "nome": "Sessão Momento Custom",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+                "ordem": 1,
+                "tempo": 20,
+                "momentos_jogo": ["Transição Ofensiva Rápida"],
+            },
+            format="json",
+        )
+        self.assertEqual(resp_create.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            resp_create.json()["momentos_jogo"], ["Transição Ofensiva Rápida"]
+        )
+        self.assertTrue(
+            MomentoJogo.objects.filter(nome="Transição Ofensiva Rápida").exists()
+        )
+
+        resp_patch = self.client.patch(
+            f"{self.list_url}{resp_create.json()['id']}/",
+            {"momentos_jogo": ["Transição Ofensiva Rápida", "Organização Ofensiva"]},
+            format="json",
+        )
+        self.assertEqual(resp_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            resp_patch.json()["momentos_jogo"],
+            ["Transição Ofensiva Rápida", "Organização Ofensiva"],
+        )
+        self.assertTrue(
+            MomentoJogo.objects.filter(nome="Organização Ofensiva").exists()
+        )
+
+        # Verifica reflexo no gráfico de atividades/momentos do Dashboard
+        resp_dash = self.client.get("/api/treinos/atividades-treino/")
+        self.assertEqual(resp_dash.status_code, status.HTTP_200_OK)
+        nomes_momentos = [
+            item["nome"] for item in resp_dash.json().get("por_momento_jogo", [])
+        ]
+        self.assertIn("Transição Ofensiva Rápida", nomes_momentos)
+        self.assertIn("Organização Ofensiva", nomes_momentos)
 
     def test_us14_edita_copia_na_sessao_sem_alterar_cf1_na_biblioteca(self):
         post_resp = self.client.post(

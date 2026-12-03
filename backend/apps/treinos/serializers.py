@@ -5,7 +5,6 @@ from django.db import transaction
 from rest_framework import serializers
 
 from .models import (
-    MOMENTOS_JOGO_VALIDOS,
     ORIENTACOES_VALIDAS,
     TIPOS_SSP_VALIDOS,
     AtividadeBiblioteca,
@@ -13,6 +12,7 @@ from .models import (
     AtributoTecnico,
     ComportamentoTatico,
     FaseJogo,
+    MomentoJogo,
     Sessao,
     TipologiaAtividade,
     normalizar_nome_comportamento,
@@ -199,6 +199,25 @@ class FaseJogoSerializer(serializers.ModelSerializer):
         return nome
 
 
+class MomentoJogoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MomentoJogo
+        fields = ["id", "nome"]
+        read_only_fields = ["id"]
+
+    def validate_nome(self, value):
+        nome = " ".join((value or "").split())
+        if not nome:
+            raise serializers.ValidationError("O nome do momento do jogo é obrigatório.")
+        chave = normalizar_nome_comportamento(nome)
+        qs = MomentoJogo.objects.filter(nome_normalizado=chave)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Já existe um momento do jogo com esse nome.")
+        return nome
+
+
 def _normalizar_lista_textos(valor, nome_campo, opcoes_validas=None):
     if valor is None:
         return []
@@ -242,6 +261,7 @@ class CatalogoAtributosTecnicosMixin:
         AtributoTecnico.registrar_nomes(atividade.atributos_tecnicos)
         TipologiaAtividade.registrar_nomes(atividade.tipologia)
         FaseJogo.registrar_nomes(atividade.fases_jogo)
+        MomentoJogo.registrar_nomes(atividade.momentos_jogo)
         return atividade
 
     @transaction.atomic
@@ -253,6 +273,8 @@ class CatalogoAtributosTecnicosMixin:
             TipologiaAtividade.registrar_nomes(atividade.tipologia)
         if "fases_jogo" in validated_data:
             FaseJogo.registrar_nomes(atividade.fases_jogo)
+        if "momentos_jogo" in validated_data:
+            MomentoJogo.registrar_nomes(atividade.momentos_jogo)
         return atividade
 
 
@@ -338,11 +360,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
         return texto
 
     def validate_momentos_jogo(self, value):
-        return _normalizar_lista_textos(
-            value,
-            "momentos_jogo",
-            opcoes_validas=MOMENTOS_JOGO_VALIDOS,
-        )
+        return _normalizar_lista_textos(value, "momentos_jogo")
 
     def validate_fases_jogo(self, value):
         return _normalizar_lista_textos(value, "fases_jogo")
@@ -499,9 +517,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
         return texto
 
     def validate_momentos_jogo(self, value):
-        return _normalizar_lista_textos(
-            value, "momentos_jogo", opcoes_validas=MOMENTOS_JOGO_VALIDOS
-        )
+        return _normalizar_lista_textos(value, "momentos_jogo")
 
     def validate_fases_jogo(self, value):
         return _normalizar_lista_textos(value, "fases_jogo")

@@ -92,11 +92,14 @@ export default function AtividadeBibliotecaModal({
   // Controle do dropdown aberto ('tipologias' | 'momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
   const [abertoDropdown, setAbertoDropdown] = useState(null);
   const [inputTipologia, setInputTipologia] = useState("");
+  const [inputMomento, setInputMomento] = useState("");
   const [inputFase, setInputFase] = useState("");
   const [inputComportamento, setInputComportamento] = useState("");
   const [inputAtributo, setInputAtributo] = useState("");
   const [tipologiasCatalogo, setTipologiasCatalogo] = useState([]);
   const [carregandoTipologias, setCarregandoTipologias] = useState(false);
+  const [momentosCatalogo, setMomentosCatalogo] = useState([]);
+  const [carregandoMomentos, setCarregandoMomentos] = useState(false);
   const [fasesCatalogo, setFasesCatalogo] = useState([]);
   const [carregandoFases, setCarregandoFases] = useState(false);
   // Catálogo de atributos técnicos cadastrados (US32)
@@ -128,6 +131,7 @@ export default function AtividadeBibliotecaModal({
     setAtributosTecnicos([]);
     setAbertoDropdown(null);
     setInputTipologia("");
+    setInputMomento("");
     setInputFase("");
     setInputComportamento("");
     setInputAtributo("");
@@ -170,7 +174,13 @@ export default function AtividadeBibliotecaModal({
             ? String(initialData.largura)
             : "",
         );
-        setMomentosJogo(initialData.momentos_jogo || []);
+        const mapaReverso = {
+          "Trans Of": "Transição Ofensiva",
+          "Trans Def": "Transição Defensiva",
+        };
+        setMomentosJogo(
+          (initialData.momentos_jogo || []).map((m) => mapaReverso[m] || m),
+        );
         setFasesJogo(initialData.fases_jogo || []);
         setComportamentos(
           Array.isArray(initialData.comportamentos)
@@ -334,12 +344,13 @@ export default function AtividadeBibliotecaModal({
     return "—";
   }, [comprimento, largura, numeroJogadores]);
 
-  // Carrega tipologias e fases de jogo cadastradas no backend ao abrir o modal
+  // Carrega tipologias, momentos e fases de jogo cadastradas no backend ao abrir o modal
   useEffect(() => {
     if (!isOpen) return undefined;
 
     let ativo = true;
     setCarregandoTipologias(true);
+    setCarregandoMomentos(true);
     setCarregandoFases(true);
 
     api
@@ -365,6 +376,36 @@ export default function AtividadeBibliotecaModal({
       })
       .finally(() => {
         if (ativo) setCarregandoTipologias(false);
+      });
+
+    api
+      .get("/treinos/momentos-jogo/")
+      .then((resposta) => {
+        if (!ativo) return;
+        const mapaReverso = {
+          "Trans Of": "Transição Ofensiva",
+          "Trans Def": "Transição Defensiva",
+        };
+        const lista = Array.isArray(resposta.data)
+          ? resposta.data
+              .map((item) => (typeof item === "string" ? item : item?.nome))
+              .filter(Boolean)
+              .map((nomeItem) => mapaReverso[nomeItem] || nomeItem)
+          : [];
+        const base = lista.length > 0 ? lista : MOMENTOS_JOGO_OPCOES;
+        setMomentosCatalogo(
+          [...new Set(base)].sort((a, b) => a.localeCompare(b, "pt-BR")),
+        );
+      })
+      .catch(() => {
+        if (ativo) {
+          setMomentosCatalogo(
+            [...MOMENTOS_JOGO_OPCOES].sort((a, b) => a.localeCompare(b, "pt-BR")),
+          );
+        }
+      })
+      .finally(() => {
+        if (ativo) setCarregandoMomentos(false);
       });
 
     api
@@ -411,6 +452,21 @@ export default function AtividadeBibliotecaModal({
     });
     return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [tipologiasCatalogo, tipologiasSelecionadas]);
+
+  const opcoesMomentos = useMemo(() => {
+    const mapa = new Map();
+    [...momentosCatalogo, ...momentosJogo].forEach((nomeItem) => {
+      const limpo = String(nomeItem || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!limpo) return;
+      const chave = normalizarTexto(limpo);
+      if (!mapa.has(chave)) {
+        mapa.set(chave, limpo);
+      }
+    });
+    return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [momentosCatalogo, momentosJogo]);
 
   const opcoesFases = useMemo(() => {
     const mapa = new Map();
@@ -475,6 +531,45 @@ export default function AtividadeBibliotecaModal({
     }
   };
 
+  const toggleMomento = (nomeItem) => {
+    const chave = normalizarTexto(nomeItem);
+    if (momentosJogo.some((item) => normalizarTexto(item) === chave)) {
+      setMomentosJogo(
+        momentosJogo.filter((item) => normalizarTexto(item) !== chave),
+      );
+    } else {
+      setMomentosJogo([...momentosJogo, nomeItem]);
+    }
+  };
+
+  const adicionarMomento = () => {
+    const texto = inputMomento.replace(/\s+/g, " ").trim();
+    if (!texto) return;
+
+    const chave = normalizarTexto(texto);
+    const existente = opcoesMomentos.find(
+      (item) => normalizarTexto(item) === chave,
+    );
+    const nomeFinal = existente || texto;
+
+    if (!momentosJogo.some((item) => normalizarTexto(item) === chave)) {
+      setMomentosJogo([...momentosJogo, nomeFinal]);
+    }
+
+    if (!momentosCatalogo.some((item) => normalizarTexto(item) === chave)) {
+      setMomentosCatalogo((anterior) =>
+        [...anterior, nomeFinal].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      );
+      api
+        .post("/treinos/momentos-jogo/", {
+          nome: MAPA_MOMENTOS_API[nomeFinal] || nomeFinal,
+        })
+        .catch(() => null);
+    }
+
+    setInputMomento("");
+  };
+
   const adicionarFase = () => {
     const texto = inputFase.replace(/\s+/g, " ").trim();
     if (!texto) return;
@@ -497,14 +592,6 @@ export default function AtividadeBibliotecaModal({
     }
 
     setInputFase("");
-  };
-
-  const toggleItemLista = (lista, setLista, item) => {
-    if (lista.includes(item)) {
-      setLista(lista.filter((i) => i !== item));
-    } else {
-      setLista([...lista, item]);
-    }
   };
 
   // Carrega os atributos técnicos cadastrados (US32) sempre que o modal abre
@@ -978,82 +1065,28 @@ export default function AtividadeBibliotecaModal({
           {/* LINHA 4: Dropdowns abrindo para BAIXO com Scrollbar interna (conforme o print do usuário) */}
           <div className="relative grid grid-cols-1 gap-3.5 sm:grid-cols-4">
             {/* Momento do Jogo */}
-            <div className="relative">
-              <label
-                id="rotulo-momento-jogo"
-                className="mb-1 block text-xs font-medium text-[#10281E]"
-              >
-                Momento do Jogo
-              </label>
-              <div
-                aria-labelledby="rotulo-momento-jogo"
-                onClick={() =>
-                  setAbertoDropdown(
-                    abertoDropdown === "momentos" ? null : "momentos",
-                  )
-                }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
-              >
-                <div className="flex flex-wrap gap-1 overflow-hidden truncate">
-                  {momentosJogo.length === 0 ? (
-                    <span className="text-xs text-[#8A8D80]">
-                      Nenhum selecionado
-                    </span>
-                  ) : (
-                    momentosJogo.map((m) => (
-                      <span
-                        key={m}
-                        className="rounded-md bg-[#0E3A29]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#0E3A29]"
-                      >
-                        {m}
-                      </span>
-                    ))
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Selecionar momentos do jogo"
-                >
-                  +
-                </button>
-              </div>
-
-              {/* Dropdown abaixo com scroll (Fiel ao print) */}
-              {abertoDropdown === "momentos" && (
-                <div className="absolute top-full left-0 z-30 mt-1.5 w-full min-w-[210px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
-                  <div className="max-h-40 overflow-y-auto py-1">
-                    {MOMENTOS_JOGO_OPCOES.map((opcao) => {
-                      const selecionado = momentosJogo.includes(opcao);
-                      return (
-                        <div
-                          key={opcao}
-                          onClick={() =>
-                            toggleItemLista(
-                              momentosJogo,
-                              setMomentosJogo,
-                              opcao,
-                            )
-                          }
-                          className={`flex cursor-pointer items-center justify-between px-3.5 py-2 text-xs transition ${
-                            selecionado
-                              ? "bg-[#0E3A29]/10 font-semibold text-[#0E3A29]"
-                              : "text-[#10281E] hover:bg-[#F5F2EA]"
-                          }`}
-                        >
-                          <span>{opcao}</span>
-                          {selecionado && (
-                            <span className="text-xs font-bold text-[#0E3A29]">
-                              ✓
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+            <CampoSelecaoMultiplaCriavel
+              idRotulo="rotulo-momento-jogo"
+              rotulo="Momento do Jogo"
+              selecionados={momentosJogo}
+              opcoes={opcoesMomentos}
+              aberto={abertoDropdown === "momentos"}
+              onToggleAberto={() =>
+                setAbertoDropdown(
+                  abertoDropdown === "momentos" ? null : "momentos",
+                )
+              }
+              inputValor={inputMomento}
+              onChangeInput={setInputMomento}
+              onToggleItem={toggleMomento}
+              onAdicionar={adicionarMomento}
+              carregando={carregandoMomentos}
+              placeholderInput="Buscar ou cadastrar momento..."
+              ariaLabelBotao="Selecionar ou cadastrar momentos do jogo"
+              mensagemCarregando="Carregando momentos do jogo..."
+              mensagemVazioBusca="Nenhum momento encontrado. Clique em Ok para cadastrar."
+              mensagemVazioLista="Nenhum momento cadastrado. Digite acima e clique em Ok."
+            />
 
             {/* Fases do Jogo */}
             <CampoSelecaoMultiplaCriavel

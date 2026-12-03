@@ -18,6 +18,7 @@ from .models import (
     AtributoTecnico,
     ComportamentoTatico,
     FaseJogo,
+    MomentoJogo,
     Sessao,
     TipologiaAtividade,
     calcular_indicadores_treino,
@@ -42,6 +43,7 @@ from .serializers import (
     InformacoesAtributosTecnicosTreinoSerializer,
     InformacoesComportamentosTreinoSerializer,
     InformacoesEspacoTreinoSerializer,
+    MomentoJogoSerializer,
     RelatorioSessaoSerializer,
     SessaoSerializer,
     TipologiaAtividadeSerializer,
@@ -170,6 +172,13 @@ class FaseJogoListCreateView(generics.ListCreateAPIView):
 
     queryset = FaseJogo.objects.all()
     serializer_class = FaseJogoSerializer
+
+
+class MomentoJogoListCreateView(generics.ListCreateAPIView):
+    """Lista momentos do jogo cadastrados e permite criar novos."""
+
+    queryset = MomentoJogo.objects.all()
+    serializer_class = MomentoJogoSerializer
 
 
 class AtividadeBibliotecaListCreateView(generics.ListCreateAPIView):
