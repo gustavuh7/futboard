@@ -17,6 +17,7 @@ from .views import (
     InformacoesAtributosTecnicosTreinoView,
     InformacoesComportamentosTreinoView,
     InformacoesEspacoTreinoView,
+    MomentoJogoListCreateView,
     RelatorioSessaoView,
     SessaoDetailView,
     SessaoListCreateView,
@@ -65,6 +66,11 @@ urlpatterns = [
         "fases-jogo/",
         FaseJogoListCreateView.as_view(),
         name="fase-jogo-list-create",
+    ),
+    path(
+        "momentos-jogo/",
+        MomentoJogoListCreateView.as_view(),
+        name="momento-jogo-list-create",
     ),
     path(
         "biblioteca/",

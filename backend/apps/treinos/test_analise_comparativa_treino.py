@@ -469,3 +469,32 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(dados["indicadores"]["minutos_totais_liquidos"], 30)
         self.assertEqual(dados["indicadores"]["minutos_filtrados"], 30)
         self.assertEqual(dados["indicadores"]["numero_sessoes"], 1)
+
+    def test_filtro_momento_jogo_personalizado_normalizado(self):
+        macro = Macrociclo.objects.create(
+            nome="Temporada Momento Custom",
+            data_inicio="2026-09-01",
+            data_termino="2026-09-30",
+        )
+        meso = self.criar_meso(macro, "Meso MC", "2026-09-01", "2026-09-30")
+        micro = self.criar_micro(meso, "Micro MC", "2026-09-01", "2026-09-07")
+        sessao = self.criar_sessao(micro, "Treino MC", "2026-09-02")
+
+        self.criar_atividade(
+            sessao,
+            1,
+            25,
+            "ATV1",
+            20,
+            momentos=["Pressão Pós-Perda"],
+        )
+
+        resp = self.client.get(
+            self.url,
+            {"macrociclo": macro.pk, "momento_jogo": "  pressao pos-perda  "},
+        )
+        self.assertEqual(resp.status_code, 200)
+        dados = resp.json()
+        self.assertEqual(dados["indicadores"]["minutos_totais_liquidos"], 25)
+        self.assertEqual(dados["indicadores"]["minutos_filtrados"], 25)
+        self.assertEqual(dados["indicadores"]["numero_sessoes"], 1)

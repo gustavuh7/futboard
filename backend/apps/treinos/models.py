@@ -359,6 +359,57 @@ class FaseJogo(models.Model):
         )
 
 
+class MomentoJogo(models.Model):
+    nome = models.CharField(max_length=100)
+    nome_normalizado = models.CharField(
+        max_length=100,
+        unique=True,
+        editable=False,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["nome"]
+        verbose_name = "momento do jogo"
+        verbose_name_plural = "momentos do jogo"
+
+    def __str__(self):
+        return self.nome
+
+    def clean(self):
+        super().clean()
+        self.nome = " ".join((self.nome or "").split())
+        if not self.nome:
+            raise ValidationError({"nome": "O nome do momento do jogo é obrigatório."})
+        self.nome_normalizado = normalizar_nome_comportamento(self.nome)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    @classmethod
+    def registrar_nomes(cls, nomes):
+        if not isinstance(nomes, list):
+            return
+
+        por_chave = {}
+        for valor in nomes:
+            texto = " ".join(str(valor or "").split())
+            if not texto:
+                continue
+            chave = normalizar_nome_comportamento(texto)
+            if chave:
+                por_chave.setdefault(chave, texto[:100])
+
+        cls.objects.bulk_create(
+            [
+                cls(nome=por_chave[chave], nome_normalizado=chave[:100])
+                for chave in sorted(por_chave)
+            ],
+            ignore_conflicts=True,
+        )
+
+
 def sincronizar_comportamentos_taticos(nomes):
     """Sincroniza princípios táticos usados em uma atividade com o catálogo ComportamentoTatico.
 

@@ -741,6 +741,7 @@ export default function DashboardPage({ onSelectNav }) {
         respMeso,
         respMicro,
         respSessoes,
+        respMomentos,
         respPrincipios,
         respAtributos,
         respAtvSessao,
@@ -750,6 +751,7 @@ export default function DashboardPage({ onSelectNav }) {
         api.get("/ciclos/mesociclos/").catch(() => ({ data: [] })),
         api.get("/ciclos/microciclos/").catch(() => ({ data: [] })),
         api.get("/treinos/sessoes/").catch(() => ({ data: [] })),
+        api.get("/treinos/momentos-jogo/").catch(() => ({ data: [] })),
         api.get("/treinos/comportamentos/").catch(() => ({ data: [] })),
         api.get("/treinos/atributos-tecnicos/").catch(() => ({ data: [] })),
         api.get("/treinos/atividades-sessao/").catch(() => ({ data: [] })),
@@ -772,6 +774,16 @@ export default function DashboardPage({ onSelectNav }) {
       const setFases = new Set();
       const setPrincipios = new Set();
       const setAtributos = new Set();
+
+      if (Array.isArray(respMomentos.data)) {
+        respMomentos.data.forEach((item) => {
+          const nome =
+            typeof item === "string" ? item.trim() : (item?.nome || "").trim();
+          if (nome) {
+            setMomentos.add(MAPA_MOMENTOS_EXIBICAO[nome] || nome);
+          }
+        });
+      }
 
       if (Array.isArray(respPrincipios.data)) {
         respPrincipios.data.forEach((item) => {
