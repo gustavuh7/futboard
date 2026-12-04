@@ -498,3 +498,46 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(dados["indicadores"]["minutos_totais_liquidos"], 25)
         self.assertEqual(dados["indicadores"]["minutos_filtrados"], 25)
         self.assertEqual(dados["indicadores"]["numero_sessoes"], 1)
+
+    def test_renomear_principio_tatico_reflete_na_analise_comparativa(self):
+        from .models import ComportamentoTatico
+
+        comp = ComportamentoTatico.objects.create(nome="Pressão inicial")
+        macro = Macrociclo.objects.create(
+            nome="Temporada Renomeacao",
+            data_inicio="2026-10-01",
+            data_termino="2026-10-31",
+        )
+        meso = self.criar_meso(macro, "Meso Ren", "2026-10-01", "2026-10-31")
+        micro = self.criar_micro(meso, "Micro Ren", "2026-10-01", "2026-10-07")
+        sessao = self.criar_sessao(micro, "Treino Ren", "2026-10-02")
+
+        self.criar_atividade(
+            sessao,
+            1,
+            30,
+            "ATV1",
+            20,
+            principios=["Pressão inicial"],
+        )
+
+        resp_renomear = self.client.patch(
+            f"/api/treinos/comportamentos/{comp.pk}/",
+            {"nome": "Pressão Coordenada"},
+            format="json",
+        )
+        self.assertEqual(resp_renomear.status_code, 200)
+
+        novo = self.client.get(
+            self.url,
+            {"macrociclo": macro.pk, "principio_tatico": "Pressão Coordenada"},
+        )
+        self.assertEqual(novo.status_code, 200)
+        self.assertEqual(novo.json()["indicadores"]["minutos_filtrados"], 30)
+
+        antigo = self.client.get(
+            self.url,
+            {"macrociclo": macro.pk, "principio_tatico": "Pressão inicial"},
+        )
+        self.assertEqual(antigo.status_code, 200)
+        self.assertEqual(antigo.json()["indicadores"]["minutos_filtrados"], 0)

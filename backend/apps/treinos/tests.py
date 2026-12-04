@@ -466,6 +466,125 @@ class ComportamentoTaticoAPITest(UsuarioAprovadoMixin, APITestCase):
 
         self.assertEqual(response.status_code, 400)
 
+    def test_renomear_comportamento_propaga_para_biblioteca_sessoes_e_dashboard(self):
+        """Renomear princípio tático propaga para Biblioteca, Sessões e Dashboard."""
+        from apps.ciclos.models import Macrociclo, Mesociclo, Microciclo
+
+        comp_alvo = ComportamentoTatico.objects.create(nome="Pressão alta")
+        ComportamentoTatico.objects.create(nome="Cobertura")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="4v4 Pressão",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            comportamentos=["Cobertura", "Pressão alta", "Amplitude"],
+        )
+
+        macro = Macrociclo.objects.create(
+            nome="Macro Propagação", data_inicio="2026-01-01", data_termino="2026-12-31"
+        )
+        meso = Mesociclo.objects.create(
+            macrociclo=macro,
+            nome="Meso P",
+            data_inicio="2026-01-01",
+            data_termino="2026-06-30",
+        )
+        micro = Microciclo.objects.create(
+            mesociclo=meso,
+            nome="Micro P",
+            data_inicio="2026-01-01",
+            data_termino="2026-01-07",
+        )
+        sessao = Sessao.objects.create(
+            microciclo=micro, nome="Sessão Propagação", data="2026-01-02"
+        )
+
+        atv_vinculada = AtividadeSessao.objects.create(
+            sessao=sessao,
+            atividade_biblioteca=bib,
+            ordem=1,
+            tempo=20,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            comportamentos=["Cobertura", "Pressão alta"],
+        )
+        atv_avulsa = AtividadeSessao.objects.create(
+            sessao=sessao,
+            ordem=2,
+            tempo=15,
+            nome="Atividade Avulsa",
+            tipologia="Rondo",
+            tipo_ssp="Dirigido",
+            comportamentos=["Pressão alta", "Pressão pós-perda"],
+        )
+
+        # Renomeia para nome já existente em outro registro -> 400 sem alterar atividades
+        resp_conflito = self.client.patch(
+            f"{self.url}{comp_alvo.id}/",
+            {"nome": "Cobertura"},
+            format="json",
+        )
+        self.assertEqual(resp_conflito.status_code, 400)
+        bib.refresh_from_db()
+        self.assertEqual(bib.comportamentos, ["Cobertura", "Pressão alta", "Amplitude"])
+
+        # Renomeação completa via PATCH
+        resp_patch = self.client.patch(
+            f"{self.url}{comp_alvo.id}/",
+            {"nome": "Pressão pós-perda"},
+            format="json",
+        )
+        self.assertEqual(resp_patch.status_code, 200)
+
+        bib.refresh_from_db()
+        atv_vinculada.refresh_from_db()
+        atv_avulsa.refresh_from_db()
+
+        self.assertEqual(
+            bib.comportamentos, ["Cobertura", "Pressão pós-perda", "Amplitude"]
+        )
+        self.assertEqual(
+            atv_vinculada.comportamentos, ["Cobertura", "Pressão pós-perda"]
+        )
+        # Evita duplicata quando a atividade já tinha o nome novo
+        self.assertEqual(atv_avulsa.comportamentos, ["Pressão pós-perda"])
+        self.assertEqual(atv_avulsa.tempo, 15)
+
+        # Ajuste apenas de capitalização/acentuação via PUT
+        resp_put = self.client.put(
+            f"{self.url}{comp_alvo.id}/",
+            {"nome": "Pressão Pós-Perda", "descricao": ""},
+            format="json",
+        )
+        self.assertEqual(resp_put.status_code, 200)
+        bib.refresh_from_db()
+        atv_vinculada.refresh_from_db()
+        self.assertEqual(
+            bib.comportamentos, ["Cobertura", "Pressão Pós-Perda", "Amplitude"]
+        )
+        self.assertEqual(
+            atv_vinculada.comportamentos, ["Cobertura", "Pressão Pós-Perda"]
+        )
+
+        # Verifica reflexo nos endpoints do Dashboard
+        resp_comp_dash = self.client.get("/api/treinos/comportamentos-treino/")
+        self.assertEqual(resp_comp_dash.status_code, 200)
+        nomes_dash = [
+            item["nome"] for item in resp_comp_dash.json().get("comportamentos", [])
+        ]
+        self.assertIn("Pressão Pós-Perda", nomes_dash)
+        self.assertNotIn("Pressão alta", nomes_dash)
+
+        resp_relatorio = self.client.get(f"/api/treinos/sessoes/{sessao.id}/relatorio/")
+        self.assertEqual(resp_relatorio.status_code, 200)
+        nomes_rel = [
+            item["nome"]
+            for item in resp_relatorio.json()["graficos"]["comportamentos_treino"]["itens"]
+        ]
+        self.assertIn("Pressão Pós-Perda", nomes_rel)
+        self.assertNotIn("Pressão alta", nomes_rel)
+
     def test_us10_api_cenario1_salva_disponibiliza_no_catalogo_e_vincula_opcionalmente(self):
         """Cenário 1 / Catálogo Base (API): Salva, lista no catálogo e vincula opcionalmente."""
         r1 = self.client.post(
