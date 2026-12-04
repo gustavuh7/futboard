@@ -6,7 +6,7 @@ import unicodedata
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Max
 
 from apps.ciclos.models import Microciclo
@@ -153,9 +153,71 @@ class ComportamentoTatico(models.Model):
             self.nome
         )
 
+    def propagar_renomeacao(self, nome_normalizado_anterior, novo_nome):
+        """Propaga o novo nome do princípio tático para atividades da biblioteca e sessões."""
+        chave_anterior = nome_normalizado_anterior or normalizar_nome_comportamento(novo_nome)
+        chave_nova = normalizar_nome_comportamento(novo_nome)
+
+        for modelo in (AtividadeBiblioteca, AtividadeSessao):
+            atualizar = []
+            for atividade in modelo.objects.all().only("id", "comportamentos"):
+                lista = atividade.comportamentos
+                if not isinstance(lista, list) or not lista:
+                    continue
+
+                if not any(
+                    normalizar_nome_comportamento(str(item or "")) == chave_anterior
+                    for item in lista
+                ):
+                    continue
+
+                nova_lista = []
+                chaves_vistas = set()
+                for item in lista:
+                    texto = " ".join(str(item or "").split())
+                    if not texto:
+                        continue
+                    chave_item = normalizar_nome_comportamento(texto)
+                    if chave_item == chave_anterior:
+                        valor_final = novo_nome
+                        chave_final = chave_nova
+                    else:
+                        valor_final = item
+                        chave_final = chave_item
+
+                    if chave_final not in chaves_vistas:
+                        chaves_vistas.add(chave_final)
+                        nova_lista.append(valor_final)
+
+                if nova_lista != lista:
+                    atividade.comportamentos = nova_lista
+                    atualizar.append(atividade)
+
+            if atualizar:
+                modelo.objects.bulk_update(atualizar, ["comportamentos"])
+
     def save(self, *args, **kwargs):
+        nome_anterior = None
+        nome_normalizado_anterior = None
+        if self.pk:
+            anterior = (
+                ComportamentoTatico.objects.filter(pk=self.pk)
+                .values("nome", "nome_normalizado")
+                .first()
+            )
+            if anterior:
+                nome_anterior = anterior["nome"]
+                nome_normalizado_anterior = anterior["nome_normalizado"]
+
         self.full_clean()
-        return super().save(*args, **kwargs)
+        with transaction.atomic():
+            resultado = super().save(*args, **kwargs)
+            if nome_anterior is not None and nome_anterior != self.nome:
+                self.propagar_renomeacao(
+                    nome_normalizado_anterior or normalizar_nome_comportamento(nome_anterior),
+                    self.nome,
+                )
+            return resultado
 
 
 def preparar_nome_atributo_tecnico(nome):
