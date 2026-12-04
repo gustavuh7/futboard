@@ -3,6 +3,7 @@ import Sidebar from "../components/Sidebar.jsx";
 import AtividadeBibliotecaCard from "../components/AtividadeBibliotecaCard.jsx";
 import AtividadeBibliotecaModal from "../components/AtividadeBibliotecaModal.jsx";
 import api from "../services/api.js";
+import { obterUrlsYouTube } from "../utils/youtube.js";
 
 export default function BibliotecaPage({ onSelectNav }) {
   const [atividades, setAtividades] = useState([]);
@@ -145,6 +146,10 @@ export default function BibliotecaPage({ onSelectNav }) {
           fases_jogo: dados.fases_jogo || [],
           comportamentos: dados.comportamentos || [],
           atributos_tecnicos: dados.atributos_tecnicos || [],
+          video_url: obterUrlsYouTube(dados.video_url)?.canonicalUrl || "",
+          video_embed_url: obterUrlsYouTube(dados.video_url)?.embedUrl || "",
+          video_thumbnail_url:
+            obterUrlsYouTube(dados.video_url)?.thumbnailUrl || "",
         };
       }
 
@@ -164,6 +169,7 @@ export default function BibliotecaPage({ onSelectNav }) {
         dadosErro?.comportamentos?.[0] ||
         dadosErro?.momentos_jogo?.[0] ||
         dadosErro?.fases_jogo?.[0] ||
+        dadosErro?.video_url?.[0] ||
         dadosErro?.detail ||
         erro.message ||
         "Não foi possível salvar a atividade.";
