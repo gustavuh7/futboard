@@ -15,6 +15,7 @@ import {
   ESTADO_VAZIO_COMPORTAMENTOS,
   calcularDadosComportamentosLocais,
 } from "../services/comportamentosTreinoService.js";
+import { gerarEBaixarPdfDashboard } from "../services/geradorPdfDashboard.js";
 
 const MAPA_MOMENTOS_EXIBICAO = {
   "Transição Defensiva": "Trans Def",
@@ -710,6 +711,8 @@ export default function DashboardPage({ onSelectNav }) {
   const [atributosCatalogo, setAtributosCatalogo] = useState([]);
 
   const [carregando, setCarregando] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const [erroPdf, setErroPdf] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Contadores de geração de requisição para evitar que respostas antigas sobrescrevam consultas mais recentes
@@ -1327,6 +1330,55 @@ export default function DashboardPage({ onSelectNav }) {
     });
   };
 
+  const handleExportarPdf = async () => {
+    if (gerandoPdf) return;
+    setErroPdf("");
+    setGerandoPdf(true);
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      const macroObj = macrociclos.find((m) => String(m.id) === String(filtroMacro));
+      const mesoObj = mesociclos.find((m) => String(m.id) === String(filtroMeso));
+      const microObj = microciclos.find((m) => String(m.id) === String(filtroMicro));
+      const sessaoObj = sessoes.find((s) => String(s.id) === String(filtroSessao));
+      const mesObj = MESES.find((m) => String(m.valor) === String(filtroMes));
+
+      gerarEBaixarPdfDashboard({
+        filtros: {
+          macrociclo: filtroMacro,
+          macrocicloNome: macroObj?.nome || "",
+          mesociclo: filtroMeso,
+          mesocicloNome: mesoObj?.nome || "",
+          microciclo: filtroMicro,
+          microcicloNome: microObj?.nome || "",
+          sessao: filtroSessao,
+          sessaoNome:
+            sessaoObj?.nome ||
+            (sessaoObj ? `Sessão ${sessaoObj.sequencia || sessaoObj.id}` : ""),
+          mes: filtroMes,
+          mesNome: mesObj?.label || "",
+          atributoTecnico: filtroAtributoTecnico,
+          comparativos: filtrosComparativos,
+          unidadeTempo,
+        },
+        unidadeTempo,
+        indicadores,
+        atividades: dadosAtividades,
+        espaco: dadosEspaco,
+        momentosJogo: dadosMomentosJogo,
+        fasesJogo: dadosFasesJogo,
+        comportamentos: dadosComportamentos,
+        atributosTecnicos: dadosAtributosTecnicos,
+        analiseComparativa: dadosComparativos,
+      });
+    } catch {
+      setErroPdf("Não foi possível gerar o PDF do Dashboard. Tente novamente.");
+    } finally {
+      setGerandoPdf(false);
+    }
+  };
+
   // Base do tempo relativo (RN03): tempo líquido do período filtrado
   const minutosReferencia = Number(indicadores.minutos_totais) || 0;
   const exibirPercentual = unidadeTempo === "percentual";
@@ -1689,11 +1741,40 @@ export default function DashboardPage({ onSelectNav }) {
                 </div>
               </div>
 
-              {/* Unidade de tempo dos gráficos (US26) */}
-              <div className="flex justify-end lg:shrink-0">
+              {/* Unidade de tempo dos gráficos (US26) e Exportar PDF */}
+              <div className="flex flex-wrap items-center justify-end gap-2.5 lg:shrink-0">
                 <AlternarUnidadeTempo valor={unidadeTempo} onChange={setUnidadeTempo} />
+                <button
+                  type="button"
+                  onClick={handleExportarPdf}
+                  disabled={gerandoPdf || carregando}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0E3A29] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#10281E] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                    />
+                  </svg>
+                  <span>{gerandoPdf ? "Gerando PDF..." : "Exportar PDF"}</span>
+                </button>
               </div>
             </div>
+            {erroPdf && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-medium text-red-700"
+              >
+                {erroPdf}
+              </div>
+            )}
           </section>
 
           {/* Gráficos de Espaço do Treino e Tipologias das Atividades */}

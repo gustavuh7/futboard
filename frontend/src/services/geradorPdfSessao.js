@@ -7,64 +7,19 @@
  * Empacota as páginas em um documento binário padrão %PDF-1.4 compatível com todos os leitores PDF.
  */
 
-const PAGE_W = 1240;
-const PAGE_H = 1754;
-const MARGIN_X = 68;
-const CONTENT_W = PAGE_W - MARGIN_X * 2;
-const CONTENT_BOTTOM_LIMIT = PAGE_H - 92;
-
-const CORES = {
-  fundoPagina: "#F4ECEA", // Tom suave do protótipo (Image 2) harmonizado com a identidade FutBoard
-  fundoCard: "#FFFFFF",
-  fundoDestaque: "#F5F2EA",
-  verdeEscuro: "#10281E",
-  verdeFloresta: "#0E3A29",
-  verdeLima: "#C6E96B",
-  cinzaOliva: "#8A8D80",
-  bordaBege: "#E4DFD2",
-  barraPadrao: "#D9D6CB",
-  barraDestaque: "#0E3A29",
-  barraSecundaria: "#264A38",
-};
-
-/**
- * Desenha um retângulo com cantos arredondados no contexto 2D do Canvas.
- */
-function desenharRetanguloArredondado(ctx, x, y, w, h, r, { fill, stroke, lineWidth = 1.5 } = {}) {
-  const raio = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + raio, y);
-  ctx.arcTo(x + w, y, x + w, y + h, raio);
-  ctx.arcTo(x + w, y + h, x, y + h, raio);
-  ctx.arcTo(x, y + h, x, y, raio);
-  ctx.arcTo(x, y, x + w, y, raio);
-  ctx.closePath();
-
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lineWidth;
-    ctx.stroke();
-  }
-}
-
-/**
- * Trunca texto caso ultrapasse a largura máxima em pixels no canvas.
- */
-function truncarTextoCanvas(ctx, texto, maxWidth) {
-  const str = String(texto ?? "");
-  if (!str) return "";
-  if (ctx.measureText(str).width <= maxWidth) return str;
-
-  let truncado = str;
-  while (truncado.length > 1 && ctx.measureText(`${truncado}...`).width > maxWidth) {
-    truncado = truncado.slice(0, -1);
-  }
-  return `${truncado}...`;
-}
+import {
+  CONTENT_BOTTOM_LIMIT,
+  CONTENT_W,
+  CORES,
+  MARGIN_X,
+  PAGE_H,
+  PAGE_W,
+  baixarBlobPdf,
+  construirBlobPdfDeCanvases,
+  desenharRetanguloArredondado,
+  limparCanvases,
+  truncarTextoCanvas,
+} from "./pdfCanvasCore.js";
 
 /**
  * Formata o valor exibido na barra do gráfico (minutos e/ou execuções).
@@ -699,121 +654,6 @@ function renderizarPaginasRelatorioCanvas(dadosRelatorio) {
 }
 
 /**
- * Converte um dataURL JPEG em Uint8Array de bytes binários.
- */
-function dataUrlParaUint8Array(dataUrl) {
-  const base64 = dataUrl.split(",")[1] || "";
-  const stringBinaria = window.atob(base64);
-  const len = stringBinaria.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = stringBinaria.charCodeAt(i);
-  }
-  return bytes;
-}
-
-/**
- * Monta um arquivo binário %PDF-1.4 válido a partir de uma lista de páginas Canvas A4.
- */
-function construirBlobPdfDeCanvases(canvases = []) {
-  const encoder = new TextEncoder();
-  const partes = [];
-  let offsetAtual = 0;
-
-  const adicionarTexto = (str) => {
-    const bytes = encoder.encode(str);
-    partes.push(bytes);
-    offsetAtual += bytes.length;
-  };
-
-  const adicionarBytes = (bytes) => {
-    partes.push(bytes);
-    offsetAtual += bytes.length;
-  };
-
-  // Cabeçalho padrão PDF 1.4
-  adicionarTexto("%PDF-1.4\n");
-  adicionarBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
-
-  // IDs dos objetos PDF:
-  // 1: Catalog
-  // 2: Pages
-  // Para cada página i:
-  //   pageObjId = 3 + i * 3
-  //   contentObjId = 4 + i * 3
-  //   imageObjId = 5 + i * 3
-  const numPaginas = canvases.length;
-  const totalObjetos = 2 + numPaginas * 3;
-  const offsets = new Array(totalObjetos + 1).fill(0);
-
-  // Obj 1: Catalog
-  offsets[1] = offsetAtual;
-  adicionarTexto("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-
-  // Obj 2: Pages
-  const kidsRefs = canvases
-    .map((_, i) => `${3 + i * 3} 0 R`)
-    .join(" ");
-  offsets[2] = offsetAtual;
-  adicionarTexto(
-    `2 0 obj\n<< /Type /Pages /Kids [ ${kidsRefs} ] /Count ${numPaginas} >>\nendobj\n`
-  );
-
-  // Objetos de cada página (A4 em pontos PDF: 595.28 x 841.89)
-  const pdfPageW = "595.28";
-  const pdfPageH = "841.89";
-
-  canvases.forEach((canvas, i) => {
-    const pageObjId = 3 + i * 3;
-    const contentObjId = 4 + i * 3;
-    const imageObjId = 5 + i * 3;
-
-    const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.94);
-    const jpegBytes = dataUrlParaUint8Array(jpegDataUrl);
-
-    // Page Object
-    offsets[pageObjId] = offsetAtual;
-    adicionarTexto(
-      `${pageObjId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pdfPageW} ${pdfPageH}] /Resources << /XObject << /Im${i} ${imageObjId} 0 R >> >> /Contents ${contentObjId} 0 R >>\nendobj\n`
-    );
-
-    // Content Stream que posiciona a página A4 sem distorção
-    const comandoStream = `q\n${pdfPageW} 0 0 ${pdfPageH} 0 0 cm\n/Im${i} Do\nQ\n`;
-    const comandoBytes = encoder.encode(comandoStream);
-    offsets[contentObjId] = offsetAtual;
-    adicionarTexto(
-      `${contentObjId} 0 obj\n<< /Length ${comandoBytes.length} >>\nstream\n`
-    );
-    adicionarBytes(comandoBytes);
-    adicionarTexto("\nendstream\nendobj\n");
-
-    // Image XObject (/DCTDecode JPEG)
-    offsets[imageObjId] = offsetAtual;
-    adicionarTexto(
-      `${imageObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
-    );
-    adicionarBytes(jpegBytes);
-    adicionarTexto("\nendstream\nendobj\n");
-  });
-
-  // Tabela Cross-Reference (xref)
-  const xrefOffset = offsetAtual;
-  adicionarTexto(`xref\n0 ${totalObjetos + 1}\n`);
-  adicionarTexto("0000000000 65535 f \n");
-  for (let objId = 1; objId <= totalObjetos; objId++) {
-    const offsetStr = String(offsets[objId]).padStart(10, "0");
-    adicionarTexto(`${offsetStr} 00000 n \n`);
-  }
-
-  // Trailer
-  adicionarTexto(
-    `trailer\n<< /Size ${totalObjetos + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
-  );
-
-  return new Blob(partes, { type: "application/pdf" });
-}
-
-/**
  * Gera o arquivo PDF da sessão selecionada e inicia o download no navegador.
  */
 export function gerarEBaixarPdfSessao(dadosRelatorio) {
@@ -822,23 +662,15 @@ export function gerarEBaixarPdfSessao(dadosRelatorio) {
   }
 
   const canvases = renderizarPaginasRelatorioCanvas(dadosRelatorio);
+  const totalPaginas = canvases.length;
   const pdfBlob = construirBlobPdfDeCanvases(canvases);
+  limparCanvases(canvases);
   const nomeArquivo = dadosRelatorio.nomeArquivo || "relatorio_sessao_1.pdf";
 
-  const blobUrl = URL.createObjectURL(pdfBlob);
-  const link = document.createElement("a");
-  link.href = blobUrl;
-  link.download = nomeArquivo;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  window.setTimeout(() => {
-    URL.revokeObjectURL(blobUrl);
-  }, 5000);
+  baixarBlobPdf(pdfBlob, nomeArquivo);
 
   return {
     nomeArquivo,
-    totalPaginas: canvases.length,
+    totalPaginas,
   };
 }
