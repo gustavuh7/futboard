@@ -20,6 +20,11 @@ from .models import (
     preparar_nome_atributo_tecnico,
     sincronizar_comportamentos_taticos,
 )
+from .youtube import (
+    normalizar_url_youtube,
+    obter_video_embed_url,
+    obter_video_thumbnail_url,
+)
 
 
 class SessaoSerializer(serializers.ModelSerializer):
@@ -282,6 +287,11 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
     codigo = serializers.CharField(max_length=20, required=False, allow_blank=True)
     tipologia = serializers.CharField(max_length=255)
     atividade_ssp = serializers.ReadOnlyField()
+    video_url = serializers.CharField(
+        max_length=500, required=False, allow_blank=True, default=""
+    )
+    video_embed_url = serializers.SerializerMethodField()
+    video_thumbnail_url = serializers.SerializerMethodField()
 
     class Meta:
         model = AtividadeBiblioteca
@@ -302,6 +312,9 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "fases_jogo",
             "comportamentos",
             "atributos_tecnicos",
+            "video_url",
+            "video_embed_url",
+            "video_thumbnail_url",
             "criado_em",
             "atualizado_em",
         ]
@@ -310,9 +323,23 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "atividade_ssp",
             "area_por_jogador",
             "dimensao_espaco",
+            "video_embed_url",
+            "video_thumbnail_url",
             "criado_em",
             "atualizado_em",
         ]
+
+    def get_video_embed_url(self, obj):
+        return obter_video_embed_url(obj.video_url)
+
+    def get_video_thumbnail_url(self, obj):
+        return obter_video_thumbnail_url(obj.video_url)
+
+    def validate_video_url(self, value):
+        try:
+            return normalizar_url_youtube(value)
+        except ValidationError as erro:
+            raise serializers.ValidationError(erro.messages) from erro
 
     def validate_nome(self, value):
         nome = " ".join((value or "").split())

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/api.js";
 import CampoSelecaoMultiplaCriavel from "./CampoSelecaoMultiplaCriavel.jsx";
+import { obterUrlsYouTube } from "../utils/youtube.js";
 
 function parseTipologias(valor) {
   if (Array.isArray(valor)) {
@@ -88,6 +89,7 @@ export default function AtividadeBibliotecaModal({
   const [fasesJogo, setFasesJogo] = useState([]);
   const [comportamentos, setComportamentos] = useState([]);
   const [atributosTecnicos, setAtributosTecnicos] = useState([]);
+  const [videoUrl, setVideoUrl] = useState("");
 
   // Controle do dropdown aberto ('tipologias' | 'momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
   const [abertoDropdown, setAbertoDropdown] = useState(null);
@@ -129,6 +131,7 @@ export default function AtividadeBibliotecaModal({
     setFasesJogo([]);
     setComportamentos([]);
     setAtributosTecnicos([]);
+    setVideoUrl("");
     setAbertoDropdown(null);
     setInputTipologia("");
     setInputMomento("");
@@ -192,6 +195,7 @@ export default function AtividadeBibliotecaModal({
             ? [...initialData.atributos_tecnicos]
             : [],
         );
+        setVideoUrl(initialData.video_url || "");
         setErro("");
         setSalvando(false);
       } else {
@@ -693,6 +697,8 @@ export default function AtividadeBibliotecaModal({
     setInputAtributo("");
   };
 
+    const previewVideo = useMemo(() => obterUrlsYouTube(videoUrl), [videoUrl]);
+
   // Validação em tempo real para habilitar o botão "Criar atividade" e deixá-lo verdinho
   const camposObrigatoriosPreenchidos = useMemo(() => {
     if (
@@ -776,6 +782,12 @@ export default function AtividadeBibliotecaModal({
       return;
     }
 
+    const videoUrlLimpa = videoUrl.trim();
+    if (videoUrlLimpa && !obterUrlsYouTube(videoUrlLimpa)) {
+      setErro("Informe uma URL válida do YouTube (watch, youtu.be, shorts ou embed).");
+      return;
+    }
+
     const payload = {
       codigo: codigo.trim() || undefined,
       nome: nome.trim(),
@@ -788,6 +800,7 @@ export default function AtividadeBibliotecaModal({
       fases_jogo: fasesJogo,
       comportamentos,
       atributos_tecnicos: atributosTecnicos,
+      video_url: videoUrlLimpa,
     };
 
     try {
@@ -1396,6 +1409,71 @@ export default function AtividadeBibliotecaModal({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* LINHA 5: Vídeo do YouTube (Opcional) */}
+          <div className="space-y-2 border-t border-[#E4DFD2]/60 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="campo-video-url"
+                className="block text-xs font-medium text-[#10281E]"
+              >
+                Vídeo do YouTube <span className="text-[#8A8D80]">(opcional)</span>
+              </label>
+              {videoUrl && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVideoUrl("");
+                    setErro("");
+                  }}
+                  className="font-mono text-[11px] font-medium text-[#8A8D80] transition hover:text-[#10281E]"
+                >
+                  Limpar vídeo
+                </button>
+              )}
+            </div>
+
+            <input
+              id="campo-video-url"
+              type="url"
+              value={videoUrl}
+              onChange={(e) => {
+                setVideoUrl(e.target.value);
+                setErro("");
+              }}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition placeholder:text-[#8A8D80]/70 focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+            />
+
+            <p className="text-[11px] text-[#8A8D80]">
+              Vídeos <strong>Públicos</strong> ou{" "}
+              <strong>Não listados (Unlisted)</strong> funcionam no player embutido.
+            </p>
+
+            {videoUrl.trim() && !previewVideo && (
+              <p className="text-[11px] font-medium text-amber-700">
+                URL do YouTube inválida. Use links watch, youtu.be, shorts ou embed.
+              </p>
+            )}
+
+            {previewVideo && (
+              <div className="overflow-hidden rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] p-2.5">
+                <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0E3A29]">
+                  Preview do vídeo
+                </p>
+                <div className="aspect-video w-full max-w-sm overflow-hidden rounded-lg bg-black">
+                  <iframe
+                    src={`${previewVideo.embedUrl}?rel=0`}
+                    title={nome.trim() || "Preview do vídeo da atividade"}
+                    className="h-full w-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </form>
 

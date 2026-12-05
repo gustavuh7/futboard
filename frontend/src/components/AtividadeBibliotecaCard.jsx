@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 const SSP_BADGE_STYLES = {
   Especial: "bg-[#C6E96B] text-[#10281E]",
@@ -14,6 +14,8 @@ const DIMENSAO_STYLES = {
 };
 
 export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
+  const [arquivosAberto, setArquivosAberto] = useState(false);
+
   const badgeSsp =
     SSP_BADGE_STYLES[atividade.tipo_ssp] || "bg-[#E4DFD2] text-[#10281E]";
   const estiloDimensao =
@@ -24,6 +26,8 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
     Boolean(atividade.comprimento) &&
     Boolean(atividade.largura) &&
     Boolean(atividade.numero_jogadores);
+
+  const temVideo = Boolean(atividade.video_embed_url);
 
   return (
     <article className="fb-card overflow-hidden border-[#E4DFD2] bg-[#FFFFFF] p-5 transition-all hover:border-[#0E3A29]/30 sm:p-6">
@@ -178,6 +182,49 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
                   {a}
                 </span>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Dropdown Arquivos com player do YouTube sob demanda */}
+      {temVideo && (
+        <div className="mt-4 border-t border-[#E4DFD2]/60 pt-3.5">
+          <button
+            type="button"
+            onClick={() => setArquivosAberto((anterior) => !anterior)}
+            aria-expanded={arquivosAberto}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DFD2] bg-white px-3 py-1 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+          >
+            <svg
+              className={`h-3.5 w-3.5 text-[#0E3A29] transition-transform duration-200 ${
+                arquivosAberto ? "rotate-180" : ""
+              }`}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M19 9l-7 7-7-7"
+              />
+            </svg>
+            <span>Arquivos</span>
+          </button>
+
+          {arquivosAberto && (
+            <div className="mt-3 aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
+              <iframe
+                src={`${atividade.video_embed_url}?rel=0`}
+                title={atividade.nome || atividade.atividade_ssp}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
             </div>
           )}
         </div>

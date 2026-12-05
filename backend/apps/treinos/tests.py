@@ -687,6 +687,111 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
         self.assertEqual(AtividadeBiblioteca.objects.count(), 1)
 
+    def test_video_url_youtube_opcional_formatos_validos_rejeicao_e_edicao(self):
+        """Valida suporte a URL do YouTube na biblioteca (criação, formatos, rejeição e edição)."""
+        # 1. Cadastro sem video_url (opcional)
+        resp_sem = self.client.post(
+            self.list_url,
+            {
+                "nome": "Atividade Sem Vídeo",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Dirigido",
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp_sem.status_code, status.HTTP_201_CREATED)
+        sem_video = resp_sem.json()
+        self.assertEqual(sem_video["video_url"], "")
+        self.assertEqual(sem_video["video_embed_url"], "")
+        self.assertEqual(sem_video["video_thumbnail_url"], "")
+
+        # 2. Formatos válidos e normalização
+        video_id = "dQw4w9WgXcQ"
+        for idx, url_bruta in enumerate(
+            (
+                f"https://www.youtube.com/watch?v={video_id}&t=12s",
+                f"https://youtu.be/{video_id}?si=abc",
+                f"https://www.youtube.com/shorts/{video_id}",
+                f"https://www.youtube.com/embed/{video_id}",
+                f"https://m.youtube.com/watch?v={video_id}",
+                f"https://www.youtube-nocookie.com/embed/{video_id}",
+            ),
+            start=1,
+        ):
+            with self.subTest(url=url_bruta):
+                resp = self.client.post(
+                    self.list_url,
+                    {
+                        "nome": f"Atividade Vídeo {idx}",
+                        "tipologia": "Rondo",
+                        "tipo_ssp": "Especial",
+                        "video_url": url_bruta,
+                    },
+                    content_type="application/json",
+                )
+                self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+                dados = resp.json()
+                self.assertEqual(
+                    dados["video_url"],
+                    f"https://www.youtube.com/watch?v={video_id}",
+                )
+                self.assertEqual(
+                    dados["video_embed_url"],
+                    f"https://www.youtube-nocookie.com/embed/{video_id}",
+                )
+                self.assertEqual(
+                    dados["video_thumbnail_url"],
+                    f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg",
+                )
+
+        # 3. Rejeição (400) de URLs inválidas ou outros domínios
+        for url_invalida in (
+            "https://vimeo.com/123456789",
+            "https://www.youtube.com/watch?v=curto",
+            "javascript:alert(1)",
+            "nao-e-uma-url",
+        ):
+            with self.subTest(url_invalida=url_invalida):
+                resp_err = self.client.post(
+                    self.list_url,
+                    {
+                        "nome": "Atividade Vídeo Inválido",
+                        "tipologia": "Rondo",
+                        "tipo_ssp": "Especial",
+                        "video_url": url_invalida,
+                    },
+                    content_type="application/json",
+                )
+                self.assertEqual(resp_err.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("video_url", resp_err.json())
+
+        # 4. Edição substituindo e limpando video_url
+        novo_id = "M7lc1UVf-VE"
+        resp_sub = self.client.patch(
+            f"{self.list_url}{sem_video['id']}/",
+            {"video_url": f"https://youtu.be/{novo_id}"},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_sub.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            resp_sub.json()["video_url"],
+            f"https://www.youtube.com/watch?v={novo_id}",
+        )
+        self.assertEqual(
+            resp_sub.json()["video_embed_url"],
+            f"https://www.youtube-nocookie.com/embed/{novo_id}",
+        )
+
+        resp_limpar = self.client.patch(
+            f"{self.list_url}{sem_video['id']}/",
+            {"video_url": ""},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_limpar.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_limpar.json()["video_url"], "")
+        self.assertEqual(resp_limpar.json()["video_embed_url"], "")
+        self.assertEqual(resp_limpar.json()["video_thumbnail_url"], "")
+
     def test_gera_codigo_sequencial_interno_atv_sem_sigla(self):
         """Incrementa o código interno (ATV1, ATV2) sem depender de sigla de tipologia."""
         r1 = self.client.post(

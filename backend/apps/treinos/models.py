@@ -11,6 +11,8 @@ from django.db.models import Max
 
 from apps.ciclos.models import Microciclo
 
+from .youtube import normalizar_url_youtube
+
 TIPOLOGIAS_MAPA = {
     "CF": "Confrontos",
     "JC": "Jogo Condicionante",
@@ -543,6 +545,7 @@ class AtividadeBiblioteca(models.Model):
     fases_jogo = models.JSONField(default=list, blank=True)
     comportamentos = models.JSONField(default=list, blank=True)
     atributos_tecnicos = models.JSONField(default=list, blank=True)
+    video_url = models.URLField(max_length=500, blank=True, default="")
 
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -604,6 +607,11 @@ class AtividadeBiblioteca(models.Model):
 
         if self.codigo:
             self.codigo = self.codigo.strip().upper()
+
+        try:
+            self.video_url = normalizar_url_youtube(self.video_url)
+        except ValidationError as erro:
+            erros["video_url"] = erro.messages[0]
 
         if self.orientacao == "PDI":
             self.comprimento = None
