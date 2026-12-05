@@ -685,6 +685,7 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(body["tipo_ssp"], "Especial")
         self.assertIsNone(body["area_por_jogador"])
         self.assertEqual(body["dimensao_espaco"], "Não Definido")
+        self.assertEqual(AtividadeBiblioteca.objects.count(), 1)
 
     def test_video_url_youtube_opcional_formatos_validos_rejeicao_e_edicao(self):
         """Valida suporte a URL do YouTube na biblioteca (criação, formatos, rejeição e edição)."""
@@ -790,7 +791,6 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(resp_limpar.json()["video_url"], "")
         self.assertEqual(resp_limpar.json()["video_embed_url"], "")
         self.assertEqual(resp_limpar.json()["video_thumbnail_url"], "")
-        self.assertEqual(AtividadeBiblioteca.objects.count(), 1)
 
     def test_gera_codigo_sequencial_interno_atv_sem_sigla(self):
         """Incrementa o código interno (ATV1, ATV2) sem depender de sigla de tipologia."""
