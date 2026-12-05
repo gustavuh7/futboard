@@ -228,6 +228,21 @@ export function normalizarDadosRelatorioDashboard(dados = {}) {
     (it) => it.nome || it.codigo
   );
 
+  const numeroSessoes = Number(indicadores.numero_sessoes) || 0;
+  const numeroExecucoes = Number(indicadores.numero_execucoes) || 0;
+  const atividadesDistintas = Number(indicadores.atividades_distintas) || 0;
+  const minutosPorSessao =
+    Number(indicadores.minutos_por_sessao ?? indicadores.media_minutos_por_sessao) ||
+    (numeroSessoes > 0 ? Math.round((minutosReferencia / numeroSessoes) * 10) / 10 : 0);
+  const minutosPorExecucao =
+    Number(indicadores.minutos_por_execucao ?? indicadores.media_minutos_por_execucao) ||
+    (numeroExecucoes > 0 ? Math.round((minutosReferencia / numeroExecucoes) * 10) / 10 : 0);
+  const variabilidade =
+    Number(indicadores.variabilidade ?? indicadores.variabilidade_percentual) ||
+    (numeroExecucoes > 0
+      ? Math.round((atividadesDistintas / numeroExecucoes) * 1000) / 10
+      : 0);
+
   return {
     geradoEm,
     nomeArquivo: dados.nomeArquivo || gerarNomeArquivoPdfDashboard(filtros, dataGeracao),
@@ -235,13 +250,13 @@ export function normalizarDadosRelatorioDashboard(dados = {}) {
     minutosReferencia,
     resumoFiltros: montarResumoFiltrosDashboard({ ...filtros, unidadeTempo }),
     indicadores: {
-      numero_sessoes: Number(indicadores.numero_sessoes) || 0,
+      numero_sessoes: numeroSessoes,
       minutos_totais: minutosReferencia,
-      media_minutos_por_sessao: Number(indicadores.media_minutos_por_sessao) || 0,
-      numero_execucoes: Number(indicadores.numero_execucoes) || 0,
-      media_minutos_por_execucao: Number(indicadores.media_minutos_por_execucao) || 0,
-      atividades_distintas: Number(indicadores.atividades_distintas) || 0,
-      variabilidade_percentual: Number(indicadores.variabilidade_percentual) || 0,
+      minutos_por_sessao: minutosPorSessao,
+      numero_execucoes: numeroExecucoes,
+      minutos_por_execucao: minutosPorExecucao,
+      atividades_distintas: atividadesDistintas,
+      variabilidade,
     },
     espaco: espacoCategorias,
     tipologias,

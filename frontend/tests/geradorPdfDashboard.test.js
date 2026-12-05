@@ -111,11 +111,35 @@ test("normalizarDadosRelatorioDashboard preserva 100% dos itens sem truncamento"
 
   const normalizado = normalizarDadosRelatorioDashboard({
     unidadeTempo: "minutos",
-    indicadores: { numero_sessoes: 4, minutos_totais: 240 },
+    indicadores: {
+      numero_sessoes: 6,
+      minutos_totais: 370,
+      minutos_por_sessao: 61.7,
+      numero_execucoes: 12,
+      minutos_por_execucao: 30.8,
+      atividades_distintas: 8,
+      variabilidade: 66.7,
+    },
     comportamentos: { comportamentos },
   });
 
   assert.equal(normalizado.comportamentos.length, 30);
-  assert.equal(normalizado.indicadores.numero_sessoes, 4);
-  assert.equal(normalizado.minutosReferencia, 240);
+  assert.equal(normalizado.indicadores.numero_sessoes, 6);
+  assert.equal(normalizado.indicadores.minutos_por_sessao, 61.7);
+  assert.equal(normalizado.indicadores.minutos_por_execucao, 30.8);
+  assert.equal(normalizado.indicadores.variabilidade, 66.7);
+  assert.equal(normalizado.minutosReferencia, 370);
+
+  // Fallback quando a API não envia os campos derivados
+  const fallback = normalizarDadosRelatorioDashboard({
+    indicadores: {
+      numero_sessoes: 6,
+      minutos_totais: 370,
+      numero_execucoes: 12,
+      atividades_distintas: 8,
+    },
+  });
+  assert.equal(fallback.indicadores.minutos_por_sessao, 61.7);
+  assert.equal(fallback.indicadores.minutos_por_execucao, 30.8);
+  assert.equal(fallback.indicadores.variabilidade, 66.7);
 });
