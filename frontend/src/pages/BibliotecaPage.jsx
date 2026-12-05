@@ -56,14 +56,15 @@ export default function BibliotecaPage({ onSelectNav }) {
     setAtividadeEditando(null);
   };
 
-  const salvarAtividade = async (dados, id) => {
+  const salvarAtividade = async (dados, id, opcoesImagem = {}) => {
     try {
+      let atividadeSalva = null;
+
       if (id) {
         // MODO EDIÇÃO (US20)
-        let atividadeAtualizada = null;
         try {
           const resposta = await api.patch(`/treinos/biblioteca/${id}/`, dados);
-          atividadeAtualizada = resposta.data;
+          atividadeSalva = resposta.data;
         } catch (apiErr) {
           if (apiErr.response?.data) {
             throw apiErr;
@@ -82,7 +83,7 @@ export default function BibliotecaPage({ onSelectNav }) {
               area <= 100 ? "Pequeno" : area <= 200 ? "Médio" : "Grande";
           }
 
-          atividadeAtualizada = {
+          atividadeSalva = {
             id,
             ...dados,
             atividade_ssp: dados.nome,
@@ -90,71 +91,94 @@ export default function BibliotecaPage({ onSelectNav }) {
             dimensao_espaco: dimensao,
           };
         }
+      } else {
+        // MODO CADASTRO (US19)
+        try {
+          const resposta = await api.post("/treinos/biblioteca/", dados);
+          atividadeSalva = resposta.data;
+        } catch (apiErr) {
+          // Se a API retornou erro de validação (ex: 400), repassa para o modal exibir
+          if (apiErr.response?.data) {
+            throw apiErr;
+          }
 
+          // Fallback local caso a API/DB não esteja ligada no momento do teste
+          const proximoId =
+            atividades.length > 0
+              ? Math.max(...atividades.map((a) => a.id || 0)) + 1
+              : 1;
+          const codigo = `ATV${proximoId}`;
+          const area =
+            dados.comprimento && dados.largura && dados.numero_jogadores
+              ? (dados.comprimento * dados.largura) / dados.numero_jogadores
+              : null;
+
+          let dimensao = "Não Definido";
+          if (dados.orientacao === "PDI") {
+            dimensao = "Não Definido";
+          } else if (area) {
+            dimensao = area <= 100 ? "Pequeno" : area <= 200 ? "Médio" : "Grande";
+          }
+
+          atividadeSalva = {
+            id: proximoId,
+            codigo,
+            nome: dados.nome,
+            atividade_ssp: dados.nome,
+            tipologia: dados.tipologia,
+            tipo_ssp: dados.tipo_ssp,
+            orientacao: dados.orientacao,
+            comprimento: dados.comprimento,
+            largura: dados.largura,
+            numero_jogadores: dados.numero_jogadores,
+            area_por_jogador: area,
+            dimensao_espaco: dimensao,
+            momentos_jogo: dados.momentos_jogo || [],
+            fases_jogo: dados.fases_jogo || [],
+            comportamentos: dados.comportamentos || [],
+            atributos_tecnicos: dados.atributos_tecnicos || [],
+            video_url: obterUrlsYouTube(dados.video_url)?.canonicalUrl || "",
+            video_embed_url: obterUrlsYouTube(dados.video_url)?.embedUrl || "",
+            video_thumbnail_url:
+              obterUrlsYouTube(dados.video_url)?.thumbnailUrl || "",
+            imagem_url: "",
+          };
+        }
+      }
+
+      if (atividadeSalva?.id) {
+        if (opcoesImagem.arquivoImagem) {
+          const formData = new FormData();
+          formData.append("imagem", opcoesImagem.arquivoImagem);
+          const respImg = await api.post(
+            `/treinos/biblioteca/${atividadeSalva.id}/imagem/`,
+            formData,
+            { headers: { "Content-Type": "multipart/form-data" } },
+          );
+          if (respImg?.data) {
+            atividadeSalva = respImg.data;
+          }
+        } else if (id && opcoesImagem.removerImagem) {
+          const respDel = await api.delete(
+            `/treinos/biblioteca/${atividadeSalva.id}/imagem/`,
+          );
+          if (respDel?.data) {
+            atividadeSalva = respDel.data;
+          } else {
+            atividadeSalva = { ...atividadeSalva, imagem_url: "" };
+          }
+        }
+      }
+
+      if (id) {
         setAtividades((prev) =>
-          prev.map((a) => (a.id === id ? { ...a, ...atividadeAtualizada } : a)),
+          prev.map((a) => (a.id === id ? { ...a, ...atividadeSalva } : a)),
         );
         dispararToast("Atividade Atualizada");
-        setModalOpen(false);
-        setAtividadeEditando(null);
-        return;
+      } else {
+        setAtividades((prev) => [atividadeSalva, ...prev]);
+        dispararToast("Atividade Criada");
       }
-
-      // MODO CADASTRO (US19)
-      let novaAtividade = null;
-      try {
-        const resposta = await api.post("/treinos/biblioteca/", dados);
-        novaAtividade = resposta.data;
-      } catch (apiErr) {
-        // Se a API retornou erro de validação (ex: 400), repassa para o modal exibir
-        if (apiErr.response?.data) {
-          throw apiErr;
-        }
-
-        // Fallback local caso a API/DB não esteja ligada no momento do teste
-        const proximoId =
-          atividades.length > 0
-            ? Math.max(...atividades.map((a) => a.id || 0)) + 1
-            : 1;
-        const codigo = `ATV${proximoId}`;
-        const area =
-          dados.comprimento && dados.largura && dados.numero_jogadores
-            ? (dados.comprimento * dados.largura) / dados.numero_jogadores
-            : null;
-
-        let dimensao = "Não Definido";
-        if (dados.orientacao === "PDI") {
-          dimensao = "Não Definido";
-        } else if (area) {
-          dimensao = area <= 100 ? "Pequeno" : area <= 200 ? "Médio" : "Grande";
-        }
-
-        novaAtividade = {
-          id: proximoId,
-          codigo,
-          nome: dados.nome,
-          atividade_ssp: dados.nome,
-          tipologia: dados.tipologia,
-          tipo_ssp: dados.tipo_ssp,
-          orientacao: dados.orientacao,
-          comprimento: dados.comprimento,
-          largura: dados.largura,
-          numero_jogadores: dados.numero_jogadores,
-          area_por_jogador: area,
-          dimensao_espaco: dimensao,
-          momentos_jogo: dados.momentos_jogo || [],
-          fases_jogo: dados.fases_jogo || [],
-          comportamentos: dados.comportamentos || [],
-          atributos_tecnicos: dados.atributos_tecnicos || [],
-          video_url: obterUrlsYouTube(dados.video_url)?.canonicalUrl || "",
-          video_embed_url: obterUrlsYouTube(dados.video_url)?.embedUrl || "",
-          video_thumbnail_url:
-            obterUrlsYouTube(dados.video_url)?.thumbnailUrl || "",
-        };
-      }
-
-      setAtividades((prev) => [novaAtividade, ...prev]);
-      dispararToast("Atividade Criada");
       setModalOpen(false);
       setAtividadeEditando(null);
     } catch (erro) {
@@ -170,6 +194,7 @@ export default function BibliotecaPage({ onSelectNav }) {
         dadosErro?.momentos_jogo?.[0] ||
         dadosErro?.fases_jogo?.[0] ||
         dadosErro?.video_url?.[0] ||
+        dadosErro?.imagem?.[0] ||
         dadosErro?.detail ||
         erro.message ||
         "Não foi possível salvar a atividade.";

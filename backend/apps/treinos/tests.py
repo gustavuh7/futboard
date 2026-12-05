@@ -792,6 +792,141 @@ class AtividadeBibliotecaApiTests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(resp_limpar.json()["video_embed_url"], "")
         self.assertEqual(resp_limpar.json()["video_thumbnail_url"], "")
 
+    def test_upload_substituicao_remocao_e_validacao_imagem_cloudinary(self):
+        """Valida upload, substituição, remoção e validações de imagem na biblioteca."""
+        import io
+        import os
+        from unittest.mock import patch
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        def gerar_imagem_bytes(formato, nome_arquivo, content_type):
+            buffer = io.BytesIO()
+            Image.new("RGB", (20, 20), color=(14, 58, 41)).save(buffer, format=formato)
+            return SimpleUploadedFile(nome_arquivo, buffer.getvalue(), content_type=content_type)
+
+        atividade = AtividadeBiblioteca.objects.create(
+            nome="Atividade Com Imagem",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+        )
+        url_imagem = f"{self.list_url}{atividade.id}/imagem/"
+
+        # 1. Erro amigável quando CLOUDINARY_URL não está configurada
+        with patch.dict(os.environ, {"CLOUDINARY_URL": ""}, clear=False):
+            resp_sem_cfg = self.client.post(
+                url_imagem,
+                {"imagem": gerar_imagem_bytes("PNG", "tatico.png", "image/png")},
+                format="multipart",
+            )
+            self.assertEqual(resp_sem_cfg.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("imagem", resp_sem_cfg.json())
+
+        env_cloudinary = {"CLOUDINARY_URL": "cloudinary://key:secret@cloud"}
+
+        # 2. Upload válido (PNG, JPEG, WebP) e substituição chamando destroy no antigo
+        with (
+            patch.dict(os.environ, env_cloudinary, clear=False),
+            patch("cloudinary.uploader.upload") as mock_upload,
+            patch("cloudinary.uploader.destroy") as mock_destroy,
+        ):
+            mock_upload.return_value = {
+                "secure_url": "https://res.cloudinary.com/cloud/image/upload/v1/futboard/biblioteca/img1.webp",
+                "public_id": "futboard/biblioteca/img1",
+            }
+            resp_png = self.client.post(
+                url_imagem,
+                {"imagem": gerar_imagem_bytes("PNG", "quadra.png", "image/png")},
+                format="multipart",
+            )
+            self.assertEqual(resp_png.status_code, status.HTTP_200_OK)
+            dados_png = resp_png.json()
+            self.assertEqual(
+                dados_png["imagem_url"],
+                "https://res.cloudinary.com/cloud/image/upload/v1/futboard/biblioteca/img1.webp",
+            )
+            self.assertNotIn("imagem_public_id", dados_png)
+            atividade.refresh_from_db()
+            self.assertEqual(atividade.imagem_public_id, "futboard/biblioteca/img1")
+            mock_destroy.assert_not_called()
+
+            # Substituição por JPEG -> deve chamar destroy do public_id anterior
+            mock_upload.return_value = {
+                "secure_url": "https://res.cloudinary.com/cloud/image/upload/v2/futboard/biblioteca/img2.webp",
+                "public_id": "futboard/biblioteca/img2",
+            }
+            resp_jpeg = self.client.post(
+                url_imagem,
+                {"imagem": gerar_imagem_bytes("JPEG", "quadra.jpg", "image/jpeg")},
+                format="multipart",
+            )
+            self.assertEqual(resp_jpeg.status_code, status.HTTP_200_OK)
+            mock_destroy.assert_called_once_with(
+                "futboard/biblioteca/img1", resource_type="image"
+            )
+            atividade.refresh_from_db()
+            self.assertEqual(atividade.imagem_public_id, "futboard/biblioteca/img2")
+
+            # Remoção via DELETE
+            mock_destroy.reset_mock()
+            resp_del = self.client.delete(url_imagem)
+            self.assertEqual(resp_del.status_code, status.HTTP_200_OK)
+            self.assertEqual(resp_del.json()["imagem_url"], "")
+            mock_destroy.assert_called_once_with(
+                "futboard/biblioteca/img2", resource_type="image"
+            )
+            atividade.refresh_from_db()
+            self.assertEqual(atividade.imagem_url, "")
+            self.assertEqual(atividade.imagem_public_id, "")
+
+            # Rejeição (400): SVG, corrompido e > 5 MB
+            resp_svg = self.client.post(
+                url_imagem,
+                {
+                    "imagem": SimpleUploadedFile(
+                        "vetor.svg",
+                        b'<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+                        content_type="image/svg+xml",
+                    )
+                },
+                format="multipart",
+            )
+            self.assertEqual(resp_svg.status_code, status.HTTP_400_BAD_REQUEST)
+
+            resp_corrompido = self.client.post(
+                url_imagem,
+                {
+                    "imagem": SimpleUploadedFile(
+                        "falso.png", b"nao-e-imagem", content_type="image/png"
+                    )
+                },
+                format="multipart",
+            )
+            self.assertEqual(resp_corrompido.status_code, status.HTTP_400_BAD_REQUEST)
+
+            arquivo_grande = SimpleUploadedFile(
+                "grande.webp",
+                b"0" * ((5 * 1024 * 1024) + 1),
+                content_type="image/webp",
+            )
+            resp_grande = self.client.post(
+                url_imagem,
+                {"imagem": arquivo_grande},
+                format="multipart",
+            )
+            self.assertEqual(resp_grande.status_code, status.HTTP_400_BAD_REQUEST)
+
+            # Exclusão da atividade limpa imagem no Cloudinary
+            mock_destroy.reset_mock()
+            atividade.imagem_url = "https://res.cloudinary.com/cloud/image/upload/v3/img3.webp"
+            atividade.imagem_public_id = "futboard/biblioteca/img3"
+            atividade.save(update_fields=["imagem_url", "imagem_public_id"])
+            atividade.delete()
+            mock_destroy.assert_called_once_with(
+                "futboard/biblioteca/img3", resource_type="image"
+            )
+
     def test_gera_codigo_sequencial_interno_atv_sem_sigla(self):
         """Incrementa o código interno (ATV1, ATV2) sem depender de sigla de tipologia."""
         r1 = self.client.post(

@@ -2,15 +2,18 @@
 
 from datetime import date
 
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from rest_framework import generics
+from rest_framework import generics, status
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.ciclos.models import Macrociclo
 
 from .analise_comparativa import calcular_analise_comparativa_treino
+from .imagens import enviar_imagem_biblioteca, remover_imagem_cloudinary
 from .models import (
     TIPOLOGIAS_MAPA,
     AtividadeBiblioteca,
@@ -367,6 +370,53 @@ class AtividadeBibliotecaDetailView(generics.RetrieveUpdateAPIView):
 
     queryset = AtividadeBiblioteca.objects.all()
     serializer_class = AtividadeBibliotecaSerializer
+
+
+class AtividadeBibliotecaImagemView(APIView):
+    """Recebe upload ou remove imagem de uma atividade da biblioteca via Cloudinary."""
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request, pk):
+        atividade = get_object_or_404(AtividadeBiblioteca, pk=pk)
+        arquivo = request.FILES.get("imagem") or request.FILES.get("file")
+
+        try:
+            secure_url, public_id = enviar_imagem_biblioteca(arquivo)
+        except ValidationError as erro:
+            return Response(
+                {"imagem": erro.messages},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        public_id_anterior = atividade.imagem_public_id
+        atividade.imagem_url = secure_url
+        atividade.imagem_public_id = public_id
+        atividade.save(update_fields=["imagem_url", "imagem_public_id", "atualizado_em"])
+
+        if public_id_anterior and public_id_anterior != public_id:
+            remover_imagem_cloudinary(public_id_anterior)
+
+        return Response(
+            AtividadeBibliotecaSerializer(atividade).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request, pk):
+        atividade = get_object_or_404(AtividadeBiblioteca, pk=pk)
+        public_id = atividade.imagem_public_id
+
+        atividade.imagem_url = ""
+        atividade.imagem_public_id = ""
+        atividade.save(update_fields=["imagem_url", "imagem_public_id", "atualizado_em"])
+
+        if public_id:
+            remover_imagem_cloudinary(public_id)
+
+        return Response(
+            AtividadeBibliotecaSerializer(atividade).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class IndicadoresTreinoView(APIView):

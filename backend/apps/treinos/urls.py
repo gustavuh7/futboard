@@ -5,6 +5,7 @@ from django.urls import path
 from .views import (
     AnaliseComparativaTreinoView,
     AtividadeBibliotecaDetailView,
+    AtividadeBibliotecaImagemView,
     AtividadeBibliotecaListCreateView,
     AtividadeSessaoDetailView,
     AtividadeSessaoListCreateView,
@@ -81,6 +82,11 @@ urlpatterns = [
         "biblioteca/<int:pk>/",
         AtividadeBibliotecaDetailView.as_view(),
         name="biblioteca-detail",
+    ),
+    path(
+        "biblioteca/<int:pk>/imagem/",
+        AtividadeBibliotecaImagemView.as_view(),
+        name="biblioteca-imagem",
     ),
     path(
         "atividades-sessao/",
