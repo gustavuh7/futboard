@@ -69,32 +69,23 @@ function criarPaginaDashboard(dados, ehPrimeiraPagina = false) {
 
   if (ehPrimeiraPagina) {
     // Faixa superior verde escuro (#10281E)
-    desenharRetanguloArredondado(ctx, 32, 32, PAGE_W - 64, 118, 20, {
+    desenharRetanguloArredondado(ctx, 32, 32, PAGE_W - 64, 92, 20, {
       fill: CORES.verdeEscuro,
     });
-    ctx.fillRect(32, 126, PAGE_W - 64, 24);
+    ctx.fillRect(32, 100, PAGE_W - 64, 24);
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = '700 28px "Bricolage Grotesque", "Inter", sans-serif';
     ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText("Relatório Analítico — Dashboard FutBoard", MARGIN_X, 62);
+    ctx.textBaseline = "middle";
+    ctx.fillText("Relatório Analítico — Dashboard FutBoard", MARGIN_X, 78);
 
     ctx.fillStyle = CORES.verdeLima;
     ctx.font = '600 13px "JetBrains Mono", monospace';
     ctx.textAlign = "right";
-    ctx.fillText(`Gerado em ${dados.geradoEm}`, PAGE_W - MARGIN_X, 68);
+    ctx.fillText(`Gerado em ${dados.geradoEm}`, PAGE_W - MARGIN_X, 78);
 
-    ctx.fillStyle = "#D6CEBE";
-    ctx.font = '400 13px "Inter", sans-serif';
-    ctx.textAlign = "left";
-    ctx.fillText(
-      "Consolidado completo dos indicadores, gráficos e periodização conforme filtros selecionados.",
-      MARGIN_X,
-      104
-    );
-
-    cursorY = 170;
+    cursorY = 144;
   } else {
     desenharRetanguloArredondado(ctx, 32, 32, PAGE_W - 64, 14, 10, {
       fill: CORES.verdeFloresta,
@@ -195,11 +186,11 @@ function desenharGridKpis(doc, indicadores) {
   const kpis = [
     { rotulo: "SESSÕES", valor: String(indicadores.numero_sessoes), destaque: true },
     { rotulo: "MINUTOS TOTAIS", valor: `${formatarNumero(indicadores.minutos_totais)} min` },
-    { rotulo: "MIN / SESSÃO", valor: `${formatarNumero(indicadores.media_minutos_por_sessao)} min` },
+    { rotulo: "MIN / SESSÃO", valor: `${formatarNumero(indicadores.minutos_por_sessao)} min` },
     { rotulo: "EXECUÇÕES", valor: String(indicadores.numero_execucoes) },
-    { rotulo: "MIN / EXECUÇÃO", valor: `${formatarNumero(indicadores.media_minutos_por_execucao)} min` },
+    { rotulo: "MIN / EXECUÇÃO", valor: `${formatarNumero(indicadores.minutos_por_execucao)} min` },
     { rotulo: "ATIVIDADES DISTINTAS", valor: String(indicadores.atividades_distintas) },
-    { rotulo: "VARIABILIDADE", valor: `${formatarNumero(indicadores.variabilidade_percentual)}%` },
+    { rotulo: "VARIABILIDADE", valor: `${formatarNumero(indicadores.variabilidade)}%` },
   ];
 
   const alturaCard = 92;
