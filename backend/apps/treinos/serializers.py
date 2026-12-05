@@ -315,6 +315,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "video_url",
             "video_embed_url",
             "video_thumbnail_url",
+            "imagem_url",
             "criado_em",
             "atualizado_em",
         ]
@@ -325,6 +326,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "dimensao_espaco",
             "video_embed_url",
             "video_thumbnail_url",
+            "imagem_url",
             "criado_em",
             "atualizado_em",
         ]

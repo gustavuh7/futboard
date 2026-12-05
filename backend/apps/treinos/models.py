@@ -11,6 +11,7 @@ from django.db.models import Max
 
 from apps.ciclos.models import Microciclo
 
+from .imagens import remover_imagem_cloudinary
 from .youtube import normalizar_url_youtube
 
 TIPOLOGIAS_MAPA = {
@@ -546,6 +547,8 @@ class AtividadeBiblioteca(models.Model):
     comportamentos = models.JSONField(default=list, blank=True)
     atributos_tecnicos = models.JSONField(default=list, blank=True)
     video_url = models.URLField(max_length=500, blank=True, default="")
+    imagem_url = models.URLField(max_length=500, blank=True, default="")
+    imagem_public_id = models.CharField(max_length=255, blank=True, default="")
 
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -665,6 +668,13 @@ class AtividadeBiblioteca(models.Model):
         if not self.codigo:
             self.codigo = self._gerar_proximo_codigo()
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        public_id = self.imagem_public_id
+        resultado = super().delete(*args, **kwargs)
+        if public_id:
+            remover_imagem_cloudinary(public_id)
+        return resultado
 
     def sincronizar_usos_em_sessoes(self, campos=None):
         """Propaga alterações da biblioteca para as atividades vinculadas em sessões."""

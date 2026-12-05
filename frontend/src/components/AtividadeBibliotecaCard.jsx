@@ -1,4 +1,17 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+
+function otimizarUrlImagemCloudinary(url) {
+  const texto = String(url || "").trim();
+  if (!texto) return "";
+  if (
+    texto.includes("res.cloudinary.com") &&
+    texto.includes("/upload/") &&
+    !texto.includes("/upload/f_auto,q_auto,w_600/")
+  ) {
+    return texto.replace("/upload/", "/upload/f_auto,q_auto,w_600/");
+  }
+  return texto;
+}
 
 const SSP_BADGE_STYLES = {
   Especial: "bg-[#C6E96B] text-[#10281E]",
@@ -15,6 +28,18 @@ const DIMENSAO_STYLES = {
 
 export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
   const [arquivosAberto, setArquivosAberto] = useState(false);
+  const [lightboxAberto, setLightboxAberto] = useState(false);
+
+  useEffect(() => {
+    if (!lightboxAberto) return undefined;
+    const aoPressionarTecla = (event) => {
+      if (event.key === "Escape") {
+        setLightboxAberto(false);
+      }
+    };
+    window.addEventListener("keydown", aoPressionarTecla);
+    return () => window.removeEventListener("keydown", aoPressionarTecla);
+  }, [lightboxAberto]);
 
   const badgeSsp =
     SSP_BADGE_STYLES[atividade.tipo_ssp] || "bg-[#E4DFD2] text-[#10281E]";
@@ -27,7 +52,9 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
     Boolean(atividade.largura) &&
     Boolean(atividade.numero_jogadores);
 
+  const temImagem = Boolean(atividade.imagem_url);
   const temVideo = Boolean(atividade.video_embed_url);
+  const temArquivos = temImagem || temVideo;
 
   return (
     <article className="fb-card overflow-hidden border-[#E4DFD2] bg-[#FFFFFF] p-5 transition-all hover:border-[#0E3A29]/30 sm:p-6">
@@ -187,8 +214,8 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
         </div>
       )}
 
-      {/* Dropdown Arquivos com player do YouTube sob demanda */}
-      {temVideo && (
+      {/* Dropdown Arquivos (fechado por padrão) com imagem à esquerda e vídeo à direita */}
+      {temArquivos && (
         <div className="mt-4 border-t border-[#E4DFD2]/60 pt-3.5">
           <button
             type="button"
@@ -216,17 +243,70 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
           </button>
 
           {arquivosAberto && (
-            <div className="mt-3 aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
-              <iframe
-                src={`${atividade.video_embed_url}?rel=0`}
-                title={atividade.nome || atividade.atividade_ssp}
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
+              {temImagem && (
+                <button
+                  type="button"
+                  onClick={() => setLightboxAberto(true)}
+                  className="group relative aspect-video w-full max-w-md overflow-hidden rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] transition hover:border-[#0E3A29]/60"
+                  aria-label={`Ampliar imagem da atividade ${atividade.nome || atividade.atividade_ssp}`}
+                >
+                  <img
+                    src={otimizarUrlImagemCloudinary(atividade.imagem_url)}
+                    alt={atividade.nome || atividade.atividade_ssp}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+                  />
+                  <span className="absolute right-2 bottom-2 rounded-full bg-[#10281E]/75 px-2.5 py-0.5 font-mono text-[10px] font-medium text-white opacity-90 transition group-hover:opacity-100">
+                    Ampliar
+                  </span>
+                </button>
+              )}
+
+              {temVideo && (
+                <div className="aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
+                  <iframe
+                    src={`${atividade.video_embed_url}?rel=0`}
+                    title={atividade.nome || atividade.atividade_ssp}
+                    className="h-full w-full"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+              )}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Lightbox para visualização em resolução completa */}
+      {lightboxAberto && temImagem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Imagem ampliada de ${atividade.nome || atividade.atividade_ssp}`}
+        >
+          <div
+            className="fixed inset-0 bg-[#10281E]/80 backdrop-blur-xs"
+            onClick={() => setLightboxAberto(false)}
+          />
+          <div className="relative z-10 max-h-[90vh] max-w-5xl overflow-hidden rounded-2xl border border-[#E4DFD2] bg-white p-2 shadow-2xl sm:p-3">
+            <button
+              type="button"
+              onClick={() => setLightboxAberto(false)}
+              className="absolute top-4 right-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-[#E4DFD2] bg-white/95 text-sm font-bold text-[#10281E] shadow-sm transition hover:bg-[#F5F2EA]"
+              aria-label="Fechar imagem"
+            >
+              ×
+            </button>
+            <img
+              src={atividade.imagem_url}
+              alt={atividade.nome || atividade.atividade_ssp}
+              className="max-h-[82vh] w-auto max-w-full rounded-xl object-contain"
+            />
+          </div>
         </div>
       )}
     </article>

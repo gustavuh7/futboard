@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../services/api.js";
 import CampoSelecaoMultiplaCriavel from "./CampoSelecaoMultiplaCriavel.jsx";
 import { obterUrlsYouTube } from "../utils/youtube.js";
@@ -90,6 +90,10 @@ export default function AtividadeBibliotecaModal({
   const [comportamentos, setComportamentos] = useState([]);
   const [atributosTecnicos, setAtributosTecnicos] = useState([]);
   const [videoUrl, setVideoUrl] = useState("");
+  const [imagemArquivo, setImagemArquivo] = useState(null);
+  const [imagemPreviewUrl, setImagemPreviewUrl] = useState("");
+  const [imagemRemovida, setImagemRemovida] = useState(false);
+  const [arrastandoImagem, setArrastandoImagem] = useState(false);
 
   // Controle do dropdown aberto ('tipologias' | 'momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
   const [abertoDropdown, setAbertoDropdown] = useState(null);
@@ -116,8 +120,17 @@ export default function AtividadeBibliotecaModal({
   const [salvando, setSalvando] = useState(false);
 
   const containerRef = useRef(null);
+  const inputImagemRef = useRef(null);
+  const objectUrlRef = useRef("");
 
-  const resetForm = () => {
+  const revogarObjectUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = "";
+    }
+  }, []);
+
+  const resetForm = useCallback(() => {
     setCodigo("");
     setNome("");
     setOrdem("");
@@ -132,6 +145,14 @@ export default function AtividadeBibliotecaModal({
     setComportamentos([]);
     setAtributosTecnicos([]);
     setVideoUrl("");
+    revogarObjectUrl();
+    setImagemArquivo(null);
+    setImagemPreviewUrl("");
+    setImagemRemovida(false);
+    setArrastandoImagem(false);
+    if (inputImagemRef.current) {
+      inputImagemRef.current.value = "";
+    }
     setAbertoDropdown(null);
     setInputTipologia("");
     setInputMomento("");
@@ -140,7 +161,7 @@ export default function AtividadeBibliotecaModal({
     setInputAtributo("");
     setErro("");
     setSalvando(false);
-  };
+  }, [revogarObjectUrl]);
 
   // Toda vez que o modal for aberto, popula com initialData (se edição) ou zera
   useEffect(() => {
@@ -196,13 +217,18 @@ export default function AtividadeBibliotecaModal({
             : [],
         );
         setVideoUrl(initialData.video_url || "");
+        revogarObjectUrl();
+        setImagemArquivo(null);
+        setImagemPreviewUrl(initialData.imagem_url || "");
+        setImagemRemovida(false);
+        setArrastandoImagem(false);
         setErro("");
         setSalvando(false);
       } else {
         resetForm();
       }
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, resetForm, revogarObjectUrl]);
 
   const handleClose = () => {
     resetForm();
@@ -699,6 +725,67 @@ export default function AtividadeBibliotecaModal({
 
     const previewVideo = useMemo(() => obterUrlsYouTube(videoUrl), [videoUrl]);
 
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = "";
+      }
+    };
+  }, []);
+
+  const selecionarImagem = (arquivo) => {
+    if (!arquivo) return;
+    const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"];
+    if (!tiposPermitidos.includes(arquivo.type)) {
+      setErro("Formato inválido. Selecione uma imagem JPEG, PNG ou WebP.");
+      return;
+    }
+    if (arquivo.size > 5 * 1024 * 1024) {
+      setErro("A imagem deve ter no máximo 5 MB.");
+      return;
+    }
+
+    revogarObjectUrl();
+    const objUrl = URL.createObjectURL(arquivo);
+    objectUrlRef.current = objUrl;
+    setImagemArquivo(arquivo);
+    setImagemPreviewUrl(objUrl);
+    setImagemRemovida(false);
+    setErro("");
+  };
+
+  const removerImagemSelecionada = () => {
+    revogarObjectUrl();
+    setImagemArquivo(null);
+    setImagemPreviewUrl("");
+    setImagemRemovida(Boolean(initialData?.imagem_url));
+    if (inputImagemRef.current) {
+      inputImagemRef.current.value = "";
+    }
+    setErro("");
+  };
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const aoColar = (event) => {
+      const itens = event.clipboardData?.items;
+      if (!itens) return;
+      for (const item of itens) {
+        if (item.type && item.type.startsWith("image/")) {
+          const arquivo = item.getAsFile();
+          if (arquivo) {
+            event.preventDefault();
+            selecionarImagem(arquivo);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener("paste", aoColar);
+    return () => window.removeEventListener("paste", aoColar);
+  });
+
   // Validação em tempo real para habilitar o botão "Criar atividade" e deixá-lo verdinho
   const camposObrigatoriosPreenchidos = useMemo(() => {
     if (
@@ -805,7 +892,10 @@ export default function AtividadeBibliotecaModal({
 
     try {
       setSalvando(true);
-      await onSave(payload, initialData?.id);
+      await onSave(payload, initialData?.id, {
+        arquivoImagem: imagemArquivo,
+        removerImagem: imagemRemovida,
+      });
       resetForm();
     } catch (error) {
       setErro(error.message);
@@ -1411,7 +1501,100 @@ export default function AtividadeBibliotecaModal({
             </div>
           </div>
 
-          {/* LINHA 5: Vídeo do YouTube (Opcional) */}
+          {/* LINHA 5: Imagem da Atividade (Opcional - Cloudinary) */}
+          <div className="space-y-2 border-t border-[#E4DFD2]/60 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="campo-imagem-atividade"
+                className="block text-xs font-medium text-[#10281E]"
+              >
+                Imagem da Atividade{" "}
+                <span className="text-[#8A8D80]">(opcional)</span>
+              </label>
+              {imagemPreviewUrl && (
+                <button
+                  type="button"
+                  onClick={removerImagemSelecionada}
+                  className="font-mono text-[11px] font-medium text-[#8A8D80] transition hover:text-[#10281E]"
+                >
+                  Remover imagem
+                </button>
+              )}
+            </div>
+
+            <input
+              ref={inputImagemRef}
+              id="campo-imagem-atividade"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => selecionarImagem(e.target.files?.[0])}
+              className="hidden"
+            />
+
+            {!imagemPreviewUrl ? (
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => inputImagemRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    inputImagemRef.current?.click();
+                  }
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setArrastandoImagem(true);
+                }}
+                onDragLeave={() => setArrastandoImagem(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setArrastandoImagem(false);
+                  selecionarImagem(e.dataTransfer?.files?.[0]);
+                }}
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition ${
+                  arrastandoImagem
+                    ? "border-[#0E3A29] bg-[#C6E96B]/15"
+                    : "border-[#D8D4CA] bg-[#FAF9F5] hover:border-[#0E3A29]/60 hover:bg-[#F5F2EA]/60"
+                }`}
+              >
+                <span className="text-xs font-semibold text-[#0E3A29]">
+                  Clique para selecionar, arraste uma imagem ou cole (Ctrl+V)
+                </span>
+                <span className="mt-1 text-[11px] text-[#8A8D80]">
+                  Formatos aceitos: JPEG, PNG ou WebP (máx. 5 MB)
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3 rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] p-3 sm:flex-row sm:items-center">
+                <div className="aspect-video w-full max-w-[200px] shrink-0 overflow-hidden rounded-lg border border-[#E4DFD2] bg-white">
+                  <img
+                    src={imagemPreviewUrl}
+                    alt="Preview da imagem da atividade"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => inputImagemRef.current?.click()}
+                    className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+                  >
+                    Trocar imagem
+                  </button>
+                  <button
+                    type="button"
+                    onClick={removerImagemSelecionada}
+                    className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"
+                  >
+                    Remover
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* LINHA 6: Vídeo do YouTube (Opcional) */}
           <div className="space-y-2 border-t border-[#E4DFD2]/60 pt-4">
             <div className="flex items-center justify-between gap-2">
               <label
