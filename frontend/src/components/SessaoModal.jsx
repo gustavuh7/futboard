@@ -39,6 +39,7 @@ export default function SessaoModal({
   initialData = null,
   microciclos = [],
   defaultMicrocicloId = null,
+  somenteVisualizacao = false,
   onClose,
   onSave,
 }) {
@@ -452,7 +453,11 @@ export default function SessaoModal({
                 id="modal-sessao-titulo"
                 className="mt-0.5 font-display text-xl font-bold text-[#10281E]"
               >
-                {isEditing ? "Editar sessão" : "Nova sessão"}
+                {somenteVisualizacao
+                  ? "Detalhes da sessão"
+                  : isEditing
+                    ? "Editar sessão"
+                    : "Nova sessão"}
               </h2>
             </div>
 
@@ -506,11 +511,12 @@ export default function SessaoModal({
                 <select
                   id="sessao-microciclo"
                   value={microcicloId}
+                  disabled={somenteVisualizacao}
                   onChange={(e) => {
                     setMicrocicloId(e.target.value);
                     setErro("");
                   }}
-                  className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF]"
+                  className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF] disabled:opacity-80"
                 >
                   <option value="">Selecione um microciclo</option>
                   {microciclos.map((micro) => (
@@ -533,12 +539,13 @@ export default function SessaoModal({
                   id="sessao-nome"
                   type="text"
                   value={nome}
+                  disabled={somenteVisualizacao}
                   onChange={(e) => {
                     setNome(e.target.value);
                     setErro("");
                   }}
                   placeholder="Sessão 1"
-                  className="w-full rounded-xl border border-[#0E3A29]/60 bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] placeholder-[#8A8D80] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF]"
+                  className="w-full rounded-xl border border-[#0E3A29]/60 bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] placeholder-[#8A8D80] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF] disabled:opacity-80"
                 />
               </div>
 
@@ -555,11 +562,12 @@ export default function SessaoModal({
                     id="sessao-data"
                     type="date"
                     value={data}
+                    disabled={somenteVisualizacao}
                     onChange={(e) => {
                       setData(e.target.value);
                       setErro("");
                     }}
-                    className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF]"
+                    className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF] disabled:opacity-80"
                   />
                 </div>
 
@@ -573,11 +581,12 @@ export default function SessaoModal({
                   <select
                     id="sessao-mes"
                     value={mes}
+                    disabled={somenteVisualizacao}
                     onChange={(e) => {
                       setMes(e.target.value);
                       setErro("");
                     }}
-                    className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF]"
+                    className="w-full rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] px-3.5 py-2.5 text-sm text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:bg-[#FFFFFF] disabled:opacity-80"
                   >
                     <option value="">Selecione o mês</option>
                     {MESES_ANO.map((nomeMes) => (
@@ -590,23 +599,25 @@ export default function SessaoModal({
               </div>
 
               {/* Botões de atividades da sessão */}
-              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={abrirNovaAtividadeSessao}
-                  className="w-full rounded-full border border-[#E4DFD2] bg-[#FAF9F5] px-4 py-2.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29]/40 hover:bg-[#F5F2EA]"
-                >
-                  + Cadastrar atividade na sessão
-                </button>
+              {!somenteVisualizacao && (
+                <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={abrirNovaAtividadeSessao}
+                    className="w-full rounded-full border border-[#E4DFD2] bg-[#FAF9F5] px-4 py-2.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29]/40 hover:bg-[#F5F2EA]"
+                  >
+                    + Cadastrar atividade na sessão
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => setModalBibliotecaOpen(true)}
-                  className="w-full rounded-full border border-[#E4DFD2] bg-[#FAF9F5] px-4 py-2.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29]/40 hover:bg-[#F5F2EA]"
-                >
-                  + Adicionar atividade da biblioteca
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalBibliotecaOpen(true)}
+                    className="w-full rounded-full border border-[#E4DFD2] bg-[#FAF9F5] px-4 py-2.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29]/40 hover:bg-[#F5F2EA]"
+                  >
+                    + Adicionar atividade da biblioteca
+                  </button>
+                </div>
+              )}
 
               {/* Lista de atividades cadastradas/incluídas na sessão */}
               {atividades.length > 0 && (
@@ -679,57 +690,59 @@ export default function SessaoModal({
                               )}
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => abrirEdicaoAtividadeSessao(atv)}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#E4DFD2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
-                              aria-label={`Editar atividade ${atv.nome}`}
-                              title="Editar atividade"
-                            >
-                              <svg
-                                className="h-3 w-3 text-[#0E3A29]"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
+                          {!somenteVisualizacao && (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => abrirEdicaoAtividadeSessao(atv)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#E4DFD2] bg-white px-2.5 py-1 text-[11px] font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+                                aria-label={`Editar atividade ${atv.nome}`}
+                                title="Editar atividade"
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
-                                />
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
-                                />
-                              </svg>
-                              <span>Editar</span>
-                            </button>
+                                <svg
+                                  className="h-3 w-3 text-[#0E3A29]"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                                  />
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                                  />
+                                </svg>
+                                <span>Editar</span>
+                              </button>
 
-                            <button
-                              type="button"
-                              onClick={() => handleRemoverAtividade(atv.id)}
-                              className="rounded-lg p-1 text-[#8A8D80] transition hover:bg-red-50 hover:text-red-600"
-                              aria-label={`Remover atividade ${atv.nome}`}
-                              title="Remover atividade da sessão"
-                            >
-                              <svg
-                                className="h-3.5 w-3.5"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
+                              <button
+                                type="button"
+                                onClick={() => handleRemoverAtividade(atv.id)}
+                                className="rounded-lg p-1 text-[#8A8D80] transition hover:bg-red-50 hover:text-red-600"
+                                aria-label={`Remover atividade ${atv.nome}`}
+                                title="Remover atividade da sessão"
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M6 18L18 6M6 6l12 12"
-                                />
-                              </svg>
-                            </button>
-                          </div>
+                                <svg
+                                  className="h-3.5 w-3.5"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M6 18L18 6M6 6l12 12"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -740,24 +753,36 @@ export default function SessaoModal({
 
             {/* Rodapé do Modal */}
             <div className="mt-2 flex shrink-0 items-center justify-end gap-4 border-t border-[#E4DFD2] bg-[#FAF9F5] px-6 py-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-2 py-1.5 text-xs font-medium text-[#10281E] transition hover:opacity-75"
-              >
-                Cancelar
-              </button>
+              {somenteVisualizacao ? (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full bg-[#0E3A29] px-5 py-2.5 text-xs font-medium text-[#FFFFFF] transition hover:bg-[#10281E]"
+                >
+                  Fechar
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-2 py-1.5 text-xs font-medium text-[#10281E] transition hover:opacity-75"
+                  >
+                    Cancelar
+                  </button>
 
-              <button
-                type="submit"
-                className={`rounded-full px-5 py-2.5 text-xs font-medium text-[#FFFFFF] transition ${
-                  camposPreenchidos
-                    ? "bg-[#0E3A29] hover:bg-[#10281E]"
-                    : "bg-[#93A39B] hover:bg-[#0E3A29]"
-                }`}
-              >
-                {isEditing ? "Salvar alterações" : "Criar sessão"}
-              </button>
+                  <button
+                    type="submit"
+                    className={`rounded-full px-5 py-2.5 text-xs font-medium text-[#FFFFFF] transition ${
+                      camposPreenchidos
+                        ? "bg-[#0E3A29] hover:bg-[#10281E]"
+                        : "bg-[#93A39B] hover:bg-[#0E3A29]"
+                    }`}
+                  >
+                    {isEditing ? "Salvar alterações" : "Criar sessão"}
+                  </button>
+                </>
+              )}
             </div>
           </form>
         </div>

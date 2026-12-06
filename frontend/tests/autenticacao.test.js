@@ -203,3 +203,31 @@ test("logout aguarda a rotação em curso e revoga o refresh mais recente", asyn
   assert.equal(armazenamento.has(chave), false);
   assert.equal(await autenticacao.verificarAutenticacao(), null);
 });
+
+test("403 de somente_visualizacao não encerra o acesso e notifica observadores", async () => {
+  const autenticacao = await importarAutenticacao();
+  const avisosEncerramento = [];
+  const avisosVisualizacao = [];
+  autenticacao.observarFimDaAutenticacao((msg) => avisosEncerramento.push(msg));
+  autenticacao.observarSomenteVisualizacao((msg) => avisosVisualizacao.push(msg));
+
+  simularAPI(async (url) => {
+    if (url === rotas.login) return [200, { ...tokens, usuario }];
+    if (url === rotas.me) return [200, usuario];
+    return [
+      403,
+      {
+        erro: "Sua conta possui acesso apenas para visualização.",
+        codigo: "somente_visualizacao",
+      },
+    ];
+  });
+
+  await autenticacao.entrar({});
+  await assert.rejects(api.post("/treinos/biblioteca/", {}), { status: 403 });
+
+  assert.equal(avisosEncerramento.length, 0);
+  assert.equal(avisosVisualizacao.length, 1);
+  assert.equal(armazenamento.get(chave), tokens.refresh);
+  assert.deepEqual(await autenticacao.verificarAutenticacao(), usuario);
+});

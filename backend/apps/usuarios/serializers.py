@@ -13,7 +13,7 @@ from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import PerfilAcesso
-from .permissions import exigir_acesso
+from .permissions import exigir_acesso, usuario_pode_editar
 
 
 class CampoTexto(serializers.CharField):
@@ -160,10 +160,17 @@ class LogoutSerializer(TokenBlacklistSerializer):
 def dados_usuario(usuario):
     perfil = getattr(usuario, "perfil_acesso", None)
     nome = perfil.nome_completo if perfil else usuario.get_full_name() or usuario.get_username()
+    nivel_acesso = (
+        PerfilAcesso.NivelAcesso.EDITOR
+        if getattr(usuario, "is_superuser", False) or perfil is None
+        else perfil.nivel_acesso
+    )
     return {
         "id": usuario.pk,
         "nome_completo": nome,
         "email": usuario.email,
         "situacao": perfil.situacao if perfil else PerfilAcesso.Situacao.APROVADA,
         "administrador": usuario.is_superuser,
+        "nivel_acesso": nivel_acesso,
+        "pode_editar": usuario_pode_editar(usuario),
     }

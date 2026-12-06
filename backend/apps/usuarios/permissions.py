@@ -1,5 +1,5 @@
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .models import PerfilAcesso
 
@@ -27,9 +27,25 @@ def exigir_acesso(usuario):
         raise PermissionDenied({"erro": motivo, "codigo": "acesso_revogado"})
 
 
+def usuario_pode_editar(usuario):
+    if getattr(usuario, "is_superuser", False):
+        return True
+    perfil = getattr(usuario, "perfil_acesso", None)
+    if perfil is None:
+        return False
+    return perfil.nivel_acesso == PerfilAcesso.NivelAcesso.EDITOR
+
+
 class IsAuthenticatedAndApproved(BasePermission):
     def has_permission(self, request, view):
         if not request.user.is_authenticated:
             return False
         exigir_acesso(request.user)
+        if request.method not in SAFE_METHODS and not usuario_pode_editar(request.user):
+            raise PermissionDenied(
+                {
+                    "erro": "Sua conta possui acesso apenas para visualização.",
+                    "codigo": "somente_visualizacao",
+                }
+            )
         return True

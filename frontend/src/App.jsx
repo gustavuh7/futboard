@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import AutenticacaoLayout from "./components/AutenticacaoLayout.jsx";
+import { AuthProvider } from "./contexts/AuthContext.jsx";
 import AtributosTecnicosPage from "./pages/AtributosTecnicosPage.jsx";
 import BibliotecaPage from "./pages/BibliotecaPage.jsx";
 import ComportamentosPage from "./pages/ComportamentosPage.jsx";
@@ -12,6 +13,7 @@ import MicrociclosPage from "./pages/MicrociclosPage.jsx";
 import SessoesPage from "./pages/SessoesPage.jsx";
 import {
   observarFimDaAutenticacao,
+  observarSomenteVisualizacao,
   obterMensagemErro,
   sair,
   verificarAutenticacao,
@@ -34,13 +36,27 @@ export default function App() {
   const [usuario, setUsuario] = useState(null);
   const [verificando, setVerificando] = useState(true);
   const [aviso, setAviso] = useState(null);
+  const [avisoSomenteVisualizacao, setAvisoSomenteVisualizacao] = useState("");
 
   useEffect(() => {
     let ativo = true;
     const cancelarObservacao = observarFimDaAutenticacao((mensagem) => {
       setUsuario(null);
+      setAvisoSomenteVisualizacao("");
       setPagina("login");
       setAviso(mensagem ? { mensagem, erro: true } : null);
+    });
+    const cancelarVisualizacao = observarSomenteVisualizacao((mensagem) => {
+      setUsuario((anterior) =>
+        anterior
+          ? {
+              ...anterior,
+              nivel_acesso: "VISUALIZADOR",
+              pode_editar: false,
+            }
+          : anterior
+      );
+      setAvisoSomenteVisualizacao(mensagem);
     });
 
     verificarAutenticacao()
@@ -62,6 +78,7 @@ export default function App() {
     return () => {
       ativo = false;
       cancelarObservacao();
+      cancelarVisualizacao();
     };
   }, []);
 
@@ -110,11 +127,31 @@ export default function App() {
     );
   }
 
+  const podeEditar = usuario?.pode_editar ?? true;
   const PaginaInterna = paginasInternas[pagina] ?? DashboardPage;
   return (
-    <PaginaInterna
-      onSelectNav={selecionarPagina}
-      contextoNavegacao={contextoNavegacao}
-    />
+    <AuthProvider usuario={usuario} podeEditar={podeEditar}>
+      {avisoSomenteVisualizacao && (
+        <div
+          role="alert"
+          className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-xl border border-[#E4DFD2] bg-[#10281E] px-4 py-3 text-xs font-medium text-white shadow-xl"
+        >
+          <span>{avisoSomenteVisualizacao}</span>
+          <button
+            type="button"
+            onClick={() => setAvisoSomenteVisualizacao("")}
+            className="text-[#C6E96B] hover:underline"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+      <PaginaInterna
+        onSelectNav={selecionarPagina}
+        contextoNavegacao={contextoNavegacao}
+        usuario={usuario}
+        podeEditar={podeEditar}
+      />
+    </AuthProvider>
   );
 }
