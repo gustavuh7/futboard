@@ -293,6 +293,8 @@ class LoginTests(TestCase):
                 "email": "Joao@example.com",
                 "situacao": "APROVADA",
                 "administrador": False,
+                "nivel_acesso": "EDITOR",
+                "pode_editar": True,
             },
         })
         self.assertEqual(access["user_id"], str(self.usuario.pk))
@@ -653,7 +655,7 @@ class NivelAcessoVisualizadorTests(TestCase):
             content_type="application/json",
             **headers,
         )
-        self.assertEqual(resp_logout.status_code, 204)
+        self.assertEqual(resp_logout.status_code, 200)
 
     def test_visualizador_le_endpoints_e_bloqueia_escrita_com_codigo_especifico(self):
         dados_login = self._login()
