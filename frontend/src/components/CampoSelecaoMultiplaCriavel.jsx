@@ -28,6 +28,7 @@ export default function CampoSelecaoMultiplaCriavel({
   mensagemVazioBusca = "Nenhuma opção encontrada. Clique em Ok para cadastrar.",
   mensagemVazioLista = "Nenhuma opção cadastrada. Digite acima e clique em Ok.",
   alinhamentoDropdown = "left",
+  desabilitado = false,
 }) {
   const opcoesFiltradas = useMemo(() => {
     const termo = normalizarTexto(inputValor);
@@ -50,8 +51,12 @@ export default function CampoSelecaoMultiplaCriavel({
       </label>
       <div
         aria-labelledby={idRotulo}
-        onClick={onToggleAberto}
-        className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
+        onClick={!desabilitado ? onToggleAberto : undefined}
+        className={`flex min-h-[41px] items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition ${
+          desabilitado
+            ? "cursor-default opacity-85"
+            : "cursor-pointer hover:border-[#0E3A29]"
+        }`}
       >
         <div className="flex flex-wrap gap-1 overflow-hidden">
           {selecionados.length === 0 ? (
@@ -67,16 +72,18 @@ export default function CampoSelecaoMultiplaCriavel({
             ))
           )}
         </div>
-        <button
-          type="button"
-          className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-          aria-label={ariaLabelBotao}
-        >
-          +
-        </button>
+        {!desabilitado && (
+          <button
+            type="button"
+            className="ml-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
+            aria-label={ariaLabelBotao}
+          >
+            +
+          </button>
+        )}
       </div>
 
-      {aberto && (
+      {!desabilitado && aberto && (
         <div
           className={`absolute top-full z-30 mt-1.5 w-full min-w-[260px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl ${
             alinhamentoDropdown === "right" ? "right-0" : "left-0"

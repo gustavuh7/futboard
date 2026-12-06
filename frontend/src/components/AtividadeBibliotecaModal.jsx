@@ -68,6 +68,7 @@ const MAPA_MOMENTOS_API = {
 export default function AtividadeBibliotecaModal({
   isOpen,
   initialData = null,
+  somenteVisualizacao = false,
   onClose,
   onSave,
 }) {
@@ -767,7 +768,7 @@ export default function AtividadeBibliotecaModal({
   };
 
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || somenteVisualizacao) return undefined;
     const aoColar = (event) => {
       const itens = event.clipboardData?.items;
       if (!itens) return;
@@ -829,6 +830,7 @@ export default function AtividadeBibliotecaModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (somenteVisualizacao) return;
     setErro("");
 
     if (!nome.trim()) {
@@ -923,13 +925,21 @@ export default function AtividadeBibliotecaModal({
         <div className="flex shrink-0 items-start justify-between border-b border-[#E4DFD2]/50 px-7 pt-5 pb-3">
           <div>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8D80]">
-              {isEditing ? "BIBLIOTECA · EDITAR" : "BIBLIOTECA · NOVA"}
+              {somenteVisualizacao
+                ? "BIBLIOTECA · DETALHES"
+                : isEditing
+                  ? "BIBLIOTECA · EDITAR"
+                  : "BIBLIOTECA · NOVA"}
             </span>
             <h2
               id="modal-atividade-titulo"
               className="mt-0.5 font-display text-2xl font-bold tracking-tight text-[#10281E]"
             >
-              {isEditing ? "Editar atividade" : "Nova atividade"}
+              {somenteVisualizacao
+                ? "Detalhes da atividade"
+                : isEditing
+                  ? "Editar atividade"
+                  : "Nova atividade"}
             </h2>
           </div>
 
@@ -984,12 +994,13 @@ export default function AtividadeBibliotecaModal({
                 id="campo-nome"
                 type="text"
                 value={nome}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setNome(e.target.value);
                   setErro("");
                 }}
                 placeholder="Ex.: Jogo de Posse 4x4 + 2"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
 
@@ -1005,9 +1016,10 @@ export default function AtividadeBibliotecaModal({
                 type="number"
                 min="1"
                 value={ordem}
+                disabled={somenteVisualizacao}
                 onChange={(e) => setOrdem(e.target.value)}
                 placeholder="1"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
           </div>
@@ -1024,11 +1036,12 @@ export default function AtividadeBibliotecaModal({
               <select
                 id="campo-tipo-ssp"
                 value={tipoSsp}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setTipoSsp(e.target.value);
                   setErro("");
                 }}
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               >
                 <option value="">Selecione</option>
                 {TIPOS_SSP.map((s) => (
@@ -1061,6 +1074,7 @@ export default function AtividadeBibliotecaModal({
               mensagemCarregando="Carregando tipologias..."
               mensagemVazioBusca="Nenhuma tipologia encontrada. Clique em Ok para cadastrar."
               mensagemVazioLista="Nenhuma tipologia cadastrada. Digite acima e clique em Ok."
+              desabilitado={somenteVisualizacao}
             />
 
             <div>
@@ -1075,9 +1089,10 @@ export default function AtividadeBibliotecaModal({
                 type="number"
                 min="1"
                 value={tempo}
+                disabled={somenteVisualizacao}
                 onChange={(e) => setTempo(e.target.value)}
                 placeholder="60"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
 
@@ -1093,12 +1108,13 @@ export default function AtividadeBibliotecaModal({
                 type="number"
                 min="1"
                 value={numeroJogadores}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setNumeroJogadores(e.target.value);
                   setErro("");
                 }}
                 placeholder="6"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
           </div>
@@ -1118,12 +1134,13 @@ export default function AtividadeBibliotecaModal({
                 step="0.1"
                 min="1"
                 value={comprimento}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setComprimento(e.target.value);
                   setErro("");
                 }}
                 placeholder="24"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
 
@@ -1140,12 +1157,13 @@ export default function AtividadeBibliotecaModal({
                 step="0.1"
                 min="1"
                 value={largura}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setLargura(e.target.value);
                   setErro("");
                 }}
                 placeholder="25"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
               />
             </div>
 
@@ -1189,6 +1207,7 @@ export default function AtividadeBibliotecaModal({
               mensagemCarregando="Carregando momentos do jogo..."
               mensagemVazioBusca="Nenhum momento encontrado. Clique em Ok para cadastrar."
               mensagemVazioLista="Nenhum momento cadastrado. Digite acima e clique em Ok."
+              desabilitado={somenteVisualizacao}
             />
 
             {/* Fases do Jogo */}
@@ -1211,6 +1230,7 @@ export default function AtividadeBibliotecaModal({
               mensagemCarregando="Carregando fases do jogo..."
               mensagemVazioBusca="Nenhuma fase encontrada. Clique em Ok para cadastrar."
               mensagemVazioLista="Nenhuma fase cadastrada. Digite acima e clique em Ok."
+              desabilitado={somenteVisualizacao}
             />
 
             {/* Princípios Táticos */}
@@ -1223,14 +1243,21 @@ export default function AtividadeBibliotecaModal({
               </label>
               <div
                 aria-labelledby="rotulo-principios-taticos"
-                onClick={() =>
-                  setAbertoDropdown(
-                    abertoDropdown === "comportamentos"
-                      ? null
-                      : "comportamentos",
-                  )
+                onClick={
+                  !somenteVisualizacao
+                    ? () =>
+                        setAbertoDropdown(
+                          abertoDropdown === "comportamentos"
+                            ? null
+                            : "comportamentos",
+                        )
+                    : undefined
                 }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
+                className={`flex min-h-[41px] items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition ${
+                  somenteVisualizacao
+                    ? "cursor-default opacity-85"
+                    : "cursor-pointer hover:border-[#0E3A29]"
+                }`}
               >
                 <div className="flex flex-wrap gap-1 overflow-hidden truncate">
                   {comportamentos.length === 0 ? (
@@ -1248,17 +1275,19 @@ export default function AtividadeBibliotecaModal({
                     ))
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Adicionar princípio tático"
-                >
-                  +
-                </button>
+                {!somenteVisualizacao && (
+                  <button
+                    type="button"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
+                    aria-label="Adicionar princípio tático"
+                  >
+                    +
+                  </button>
+                )}
               </div>
 
               {/* Dropdown com princípios cadastrados + cadastro direto */}
-              {abertoDropdown === "comportamentos" && (
+              {!somenteVisualizacao && abertoDropdown === "comportamentos" && (
                 <div className="absolute top-full left-0 z-30 mt-1.5 w-full min-w-[260px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
                   <div className="border-b border-[#E4DFD2]/70 p-2.5">
                     <div className="flex gap-1.5">
@@ -1362,12 +1391,19 @@ export default function AtividadeBibliotecaModal({
               </label>
               <div
                 aria-labelledby="rotulo-atributos-tecnicos"
-                onClick={() =>
-                  setAbertoDropdown(
-                    abertoDropdown === "atributos" ? null : "atributos",
-                  )
+                onClick={
+                  !somenteVisualizacao
+                    ? () =>
+                        setAbertoDropdown(
+                          abertoDropdown === "atributos" ? null : "atributos",
+                        )
+                    : undefined
                 }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
+                className={`flex min-h-[41px] items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition ${
+                  somenteVisualizacao
+                    ? "cursor-default opacity-85"
+                    : "cursor-pointer hover:border-[#0E3A29]"
+                }`}
               >
                 <div className="flex flex-wrap gap-1 overflow-hidden truncate">
                   {atributosTecnicos.length === 0 ? (
@@ -1385,17 +1421,19 @@ export default function AtividadeBibliotecaModal({
                     ))
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Adicionar atributo técnico"
-                >
-                  +
-                </button>
+                {!somenteVisualizacao && (
+                  <button
+                    type="button"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
+                    aria-label="Adicionar atributo técnico"
+                  >
+                    +
+                  </button>
+                )}
               </div>
 
               {/* Dropdown com atributos cadastrados (US32) + cadastro direto */}
-              {abertoDropdown === "atributos" && (
+              {!somenteVisualizacao && abertoDropdown === "atributos" && (
                 <div className="absolute top-full right-0 z-30 mt-1.5 w-full min-w-[260px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
                   <div className="border-b border-[#E4DFD2]/70 p-2.5">
                     <div className="flex gap-1.5">
@@ -1511,7 +1549,7 @@ export default function AtividadeBibliotecaModal({
                 Imagem da Atividade{" "}
                 <span className="text-[#8A8D80]">(opcional)</span>
               </label>
-              {imagemPreviewUrl && (
+              {!somenteVisualizacao && imagemPreviewUrl && (
                 <button
                   type="button"
                   onClick={removerImagemSelecionada}
@@ -1522,49 +1560,57 @@ export default function AtividadeBibliotecaModal({
               )}
             </div>
 
-            <input
-              ref={inputImagemRef}
-              id="campo-imagem-atividade"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => selecionarImagem(e.target.files?.[0])}
-              className="hidden"
-            />
+            {!somenteVisualizacao && (
+              <input
+                ref={inputImagemRef}
+                id="campo-imagem-atividade"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => selecionarImagem(e.target.files?.[0])}
+                className="hidden"
+              />
+            )}
 
             {!imagemPreviewUrl ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => inputImagemRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
+              somenteVisualizacao ? (
+                <p className="text-xs text-[#8A8D80]">
+                  Nenhuma imagem anexada.
+                </p>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => inputImagemRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      inputImagemRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
                     e.preventDefault();
-                    inputImagemRef.current?.click();
-                  }
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setArrastandoImagem(true);
-                }}
-                onDragLeave={() => setArrastandoImagem(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setArrastandoImagem(false);
-                  selecionarImagem(e.dataTransfer?.files?.[0]);
-                }}
-                className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition ${
-                  arrastandoImagem
-                    ? "border-[#0E3A29] bg-[#C6E96B]/15"
-                    : "border-[#D8D4CA] bg-[#FAF9F5] hover:border-[#0E3A29]/60 hover:bg-[#F5F2EA]/60"
-                }`}
-              >
-                <span className="text-xs font-semibold text-[#0E3A29]">
-                  Clique para selecionar, arraste uma imagem ou cole (Ctrl+V)
-                </span>
-                <span className="mt-1 text-[11px] text-[#8A8D80]">
-                  Formatos aceitos: JPEG, PNG ou WebP (máx. 5 MB)
-                </span>
-              </div>
+                    setArrastandoImagem(true);
+                  }}
+                  onDragLeave={() => setArrastandoImagem(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setArrastandoImagem(false);
+                    selecionarImagem(e.dataTransfer?.files?.[0]);
+                  }}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition ${
+                    arrastandoImagem
+                      ? "border-[#0E3A29] bg-[#C6E96B]/15"
+                      : "border-[#D8D4CA] bg-[#FAF9F5] hover:border-[#0E3A29]/60 hover:bg-[#F5F2EA]/60"
+                  }`}
+                >
+                  <span className="text-xs font-semibold text-[#0E3A29]">
+                    Clique para selecionar, arraste uma imagem ou cole (Ctrl+V)
+                  </span>
+                  <span className="mt-1 text-[11px] text-[#8A8D80]">
+                    Formatos aceitos: JPEG, PNG ou WebP (máx. 5 MB)
+                  </span>
+                </div>
+              )
             ) : (
               <div className="flex flex-col gap-3 rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] p-3 sm:flex-row sm:items-center">
                 <div className="aspect-video w-full max-w-[200px] shrink-0 overflow-hidden rounded-lg border border-[#E4DFD2] bg-white">
@@ -1574,22 +1620,24 @@ export default function AtividadeBibliotecaModal({
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => inputImagemRef.current?.click()}
-                    className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
-                  >
-                    Trocar imagem
-                  </button>
-                  <button
-                    type="button"
-                    onClick={removerImagemSelecionada}
-                    className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"
-                  >
-                    Remover
-                  </button>
-                </div>
+                {!somenteVisualizacao && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => inputImagemRef.current?.click()}
+                      className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+                    >
+                      Trocar imagem
+                    </button>
+                    <button
+                      type="button"
+                      onClick={removerImagemSelecionada}
+                      className="rounded-full border border-[#E4DFD2] bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"
+                    >
+                      Remover
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1603,7 +1651,7 @@ export default function AtividadeBibliotecaModal({
               >
                 Vídeo do YouTube <span className="text-[#8A8D80]">(opcional)</span>
               </label>
-              {videoUrl && (
+              {!somenteVisualizacao && videoUrl && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1621,12 +1669,13 @@ export default function AtividadeBibliotecaModal({
               id="campo-video-url"
               type="url"
               value={videoUrl}
+              disabled={somenteVisualizacao}
               onChange={(e) => {
                 setVideoUrl(e.target.value);
                 setErro("");
               }}
               placeholder="https://www.youtube.com/watch?v=..."
-              className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition placeholder:text-[#8A8D80]/70 focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+              className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition placeholder:text-[#8A8D80]/70 focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:opacity-80"
             />
 
             <p className="text-[11px] text-[#8A8D80]">
@@ -1662,35 +1711,47 @@ export default function AtividadeBibliotecaModal({
 
         {/* Rodapé Fixo */}
         <div className="flex shrink-0 items-center justify-end gap-4 border-t border-[#E4DFD2]/60 bg-[#FAF7F0]/60 px-7 py-4 rounded-b-2xl">
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={salvando}
-            className="text-xs font-medium text-[#8A8D80] transition hover:text-[#10281E]"
-          >
-            Cancelar
-          </button>
+          {somenteVisualizacao ? (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="inline-flex items-center justify-center rounded-full bg-[#0E3A29] px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#10281E]"
+            >
+              Fechar
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={salvando}
+                className="text-xs font-medium text-[#8A8D80] transition hover:text-[#10281E]"
+              >
+                Cancelar
+              </button>
 
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!camposObrigatoriosPreenchidos || salvando}
-            className={`inline-flex items-center justify-center rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition-all ${
-              camposObrigatoriosPreenchidos && !salvando
-                ? "bg-[#0E3A29] text-white hover:bg-[#10281E] hover:shadow-md cursor-pointer active:translate-y-0.5"
-                : "bg-[#D8D4CA] text-[#8A8D80] cursor-not-allowed opacity-70"
-            }`}
-          >
-            <span>
-              {salvando
-                ? isEditing
-                  ? "Salvando..."
-                  : "Criando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : "Criar atividade"}
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={!camposObrigatoriosPreenchidos || salvando}
+                className={`inline-flex items-center justify-center rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition-all ${
+                  camposObrigatoriosPreenchidos && !salvando
+                    ? "bg-[#0E3A29] text-white hover:bg-[#10281E] hover:shadow-md cursor-pointer active:translate-y-0.5"
+                    : "bg-[#D8D4CA] text-[#8A8D80] cursor-not-allowed opacity-70"
+                }`}
+              >
+                <span>
+                  {salvando
+                    ? isEditing
+                      ? "Salvando..."
+                      : "Criando..."
+                    : isEditing
+                      ? "Salvar alterações"
+                      : "Criar atividade"}
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

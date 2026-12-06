@@ -26,7 +26,7 @@ const DIMENSAO_STYLES = {
   "Não Definido": "text-[#8A8D80] bg-[#E4DFD2]/40",
 };
 
-export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
+export default function AtividadeBibliotecaCard({ atividade, onEdit, onView }) {
   const [arquivosAberto, setArquivosAberto] = useState(false);
   const [lightboxAberto, setLightboxAberto] = useState(false);
 
@@ -87,7 +87,7 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
             </span>
           )}
 
-          {onEdit && (
+          {onEdit ? (
             <button
               type="button"
               onClick={() => onEdit(atividade)}
@@ -109,6 +109,17 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit }) {
               </svg>
               <span>Editar</span>
             </button>
+          ) : (
+            onView && (
+              <button
+                type="button"
+                onClick={() => onView(atividade)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DFD2] bg-white px-3 py-1 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+                aria-label="Visualizar atividade"
+              >
+                <span>Visualizar</span>
+              </button>
+            )
           )}
         </div>
       </div>

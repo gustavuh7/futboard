@@ -75,6 +75,7 @@ export default function AtividadeSessaoModal({
   atividadesDaSessao = [],
   onClose,
   onSave,
+  somenteVisualizacao = false,
 }) {
   const isEditing = Boolean(initialData);
 
@@ -774,6 +775,7 @@ export default function AtividadeSessaoModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (somenteVisualizacao) return;
     setErro("");
 
     if (!nome.trim()) {
@@ -876,13 +878,21 @@ export default function AtividadeSessaoModal({
         <div className="flex shrink-0 items-start justify-between border-b border-[#E4DFD2]/50 px-7 pt-5 pb-3">
           <div>
             <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#8A8D80]">
-              {isEditing ? "BIBLIOTECA · EDIÇÃO" : "BIBLIOTECA · NOVA"}
+              {somenteVisualizacao
+                ? "SESSÃO · DETALHES"
+                : isEditing
+                  ? "BIBLIOTECA · EDIÇÃO"
+                  : "BIBLIOTECA · NOVA"}
             </span>
             <h2
               id="modal-atividade-sessao-titulo"
               className="mt-0.5 font-display text-2xl font-bold tracking-tight text-[#10281E]"
             >
-              {isEditing ? "Editar atividade" : "Nova atividade"}
+              {somenteVisualizacao
+                ? "Detalhes da atividade"
+                : isEditing
+                  ? "Editar atividade"
+                  : "Nova atividade"}
             </h2>
           </div>
 
@@ -937,12 +947,13 @@ export default function AtividadeSessaoModal({
                 id="campo-nome"
                 type="text"
                 value={nome}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setNome(e.target.value);
                   setErro("");
                 }}
                 placeholder="Ex.: Jogo de Posse 4x4 + 2"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
 
@@ -958,9 +969,10 @@ export default function AtividadeSessaoModal({
                 type="number"
                 min="1"
                 value={ordem}
+                disabled={somenteVisualizacao}
                 onChange={(e) => setOrdem(e.target.value)}
                 placeholder="1"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
           </div>
@@ -977,11 +989,12 @@ export default function AtividadeSessaoModal({
               <select
                 id="campo-tipo-ssp"
                 value={tipoSsp}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setTipoSsp(e.target.value);
                   setErro("");
                 }}
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               >
                 <option value="">Selecione</option>
                 {TIPOS_SSP.map((s) => (
@@ -996,10 +1009,12 @@ export default function AtividadeSessaoModal({
               idRotulo="rotulo-tipologia"
               rotulo="Tipologia da atividade SSP"
               obrigatorio
+              desabilitado={somenteVisualizacao}
               selecionados={tipologiasSelecionadas}
               opcoes={opcoesTipologias}
-              aberto={abertoDropdown === "tipologias"}
+              aberto={!somenteVisualizacao && abertoDropdown === "tipologias"}
               onToggleAberto={() =>
+                !somenteVisualizacao &&
                 setAbertoDropdown(
                   abertoDropdown === "tipologias" ? null : "tipologias",
                 )
@@ -1028,9 +1043,10 @@ export default function AtividadeSessaoModal({
                 type="number"
                 min="1"
                 value={tempo}
+                disabled={somenteVisualizacao}
                 onChange={(e) => setTempo(e.target.value)}
                 placeholder="60"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
 
@@ -1046,12 +1062,13 @@ export default function AtividadeSessaoModal({
                 type="number"
                 min="1"
                 value={numeroJogadores}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setNumeroJogadores(e.target.value);
                   setErro("");
                 }}
                 placeholder="6"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
           </div>
@@ -1071,12 +1088,13 @@ export default function AtividadeSessaoModal({
                 step="0.1"
                 min="1"
                 value={comprimento}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setComprimento(e.target.value);
                   setErro("");
                 }}
                 placeholder="24"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
 
@@ -1093,12 +1111,13 @@ export default function AtividadeSessaoModal({
                 step="0.1"
                 min="1"
                 value={largura}
+                disabled={somenteVisualizacao}
                 onChange={(e) => {
                   setLargura(e.target.value);
                   setErro("");
                 }}
                 placeholder="25"
-                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29]"
+                className="w-full rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
               />
             </div>
 
@@ -1124,10 +1143,12 @@ export default function AtividadeSessaoModal({
             <CampoSelecaoMultiplaCriavel
               idRotulo="rotulo-momento-jogo"
               rotulo="Momento do Jogo"
+              desabilitado={somenteVisualizacao}
               selecionados={momentosJogo}
               opcoes={opcoesMomentos}
-              aberto={abertoDropdown === "momentos"}
+              aberto={!somenteVisualizacao && abertoDropdown === "momentos"}
               onToggleAberto={() =>
+                !somenteVisualizacao &&
                 setAbertoDropdown(
                   abertoDropdown === "momentos" ? null : "momentos",
                 )
@@ -1148,10 +1169,12 @@ export default function AtividadeSessaoModal({
             <CampoSelecaoMultiplaCriavel
               idRotulo="rotulo-fases-jogo"
               rotulo="Fases do Jogo"
+              desabilitado={somenteVisualizacao}
               selecionados={fasesJogo}
               opcoes={opcoesFases}
-              aberto={abertoDropdown === "fases"}
+              aberto={!somenteVisualizacao && abertoDropdown === "fases"}
               onToggleAberto={() =>
+                !somenteVisualizacao &&
                 setAbertoDropdown(abertoDropdown === "fases" ? null : "fases")
               }
               inputValor={inputFase}
@@ -1176,14 +1199,19 @@ export default function AtividadeSessaoModal({
               </label>
               <div
                 aria-labelledby="rotulo-principios-taticos"
-                onClick={() =>
+                onClick={() => {
+                  if (somenteVisualizacao) return;
                   setAbertoDropdown(
                     abertoDropdown === "comportamentos"
                       ? null
                       : "comportamentos",
-                  )
-                }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
+                  );
+                }}
+                className={`flex min-h-[41px] items-center justify-between rounded-xl border border-[#E4DFD2] px-3 py-1.5 transition ${
+                  somenteVisualizacao
+                    ? "cursor-default bg-[#FAF7F0]"
+                    : "cursor-pointer bg-[#FFFFFF] hover:border-[#0E3A29]"
+                }`}
               >
                 <div className="flex flex-wrap gap-1 overflow-hidden truncate">
                   {comportamentos.length === 0 ? (
@@ -1201,17 +1229,19 @@ export default function AtividadeSessaoModal({
                     ))
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Adicionar princípio tático"
-                >
-                  +
-                </button>
+                {!somenteVisualizacao && (
+                  <button
+                    type="button"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
+                    aria-label="Adicionar princípio tático"
+                  >
+                    +
+                  </button>
+                )}
               </div>
 
               {/* Dropdown com busca/filtro e scroll */}
-              {abertoDropdown === "comportamentos" && (
+              {!somenteVisualizacao && abertoDropdown === "comportamentos" && (
                 <div className="absolute top-full left-0 z-30 mt-1.5 w-full min-w-[240px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
                   <div className="border-b border-[#E4DFD2] p-2.5">
                     <div className="flex gap-1.5">
@@ -1319,12 +1349,17 @@ export default function AtividadeSessaoModal({
               </label>
               <div
                 aria-labelledby="rotulo-atributos-tecnicos"
-                onClick={() =>
+                onClick={() => {
+                  if (somenteVisualizacao) return;
                   setAbertoDropdown(
                     abertoDropdown === "atributos" ? null : "atributos",
-                  )
-                }
-                className="flex min-h-[41px] cursor-pointer items-center justify-between rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3 py-1.5 transition hover:border-[#0E3A29]"
+                  );
+                }}
+                className={`flex min-h-[41px] items-center justify-between rounded-xl border border-[#E4DFD2] px-3 py-1.5 transition ${
+                  somenteVisualizacao
+                    ? "cursor-default bg-[#FAF7F0]"
+                    : "cursor-pointer bg-[#FFFFFF] hover:border-[#0E3A29]"
+                }`}
               >
                 <div className="flex flex-wrap gap-1 overflow-hidden truncate">
                   {atributosTecnicos.length === 0 ? (
@@ -1342,17 +1377,19 @@ export default function AtividadeSessaoModal({
                     ))
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
-                  aria-label="Adicionar atributo técnico"
-                >
-                  +
-                </button>
+                {!somenteVisualizacao && (
+                  <button
+                    type="button"
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E4DFD2]/70 text-xs font-bold text-[#10281E] transition hover:bg-[#C6E96B]"
+                    aria-label="Adicionar atributo técnico"
+                  >
+                    +
+                  </button>
+                )}
               </div>
 
               {/* Dropdown com atributos cadastrados (US32) + cadastro direto */}
-              {abertoDropdown === "atributos" && (
+              {!somenteVisualizacao && abertoDropdown === "atributos" && (
                 <div className="absolute top-full right-0 z-30 mt-1.5 w-full min-w-[260px] overflow-hidden rounded-xl border border-[#E4DFD2] bg-white shadow-xl">
                   <div className="border-b border-[#E4DFD2]/70 p-2.5">
                     <div className="flex gap-1.5">
@@ -1461,33 +1498,45 @@ export default function AtividadeSessaoModal({
 
         {/* Rodapé Fixo */}
         <div className="flex shrink-0 items-center justify-end gap-4 border-t border-[#E4DFD2]/60 bg-[#FAF7F0]/60 px-7 py-4 rounded-b-2xl">
-          <button
-            type="button"
-            onClick={handleClose}
-            disabled={salvando}
-            className="text-xs font-medium text-[#8A8D80] transition hover:text-[#10281E]"
-          >
-            Cancelar
-          </button>
+          {somenteVisualizacao ? (
+            <button
+              type="button"
+              onClick={handleClose}
+              className="inline-flex items-center justify-center rounded-full bg-[#0E3A29] px-6 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#10281E] hover:shadow-md cursor-pointer"
+            >
+              Fechar
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={salvando}
+                className="text-xs font-medium text-[#8A8D80] transition hover:text-[#10281E]"
+              >
+                Cancelar
+              </button>
 
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={!camposObrigatoriosPreenchidos || salvando}
-            className={`inline-flex items-center justify-center rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition-all ${
-              camposObrigatoriosPreenchidos && !salvando
-                ? "bg-[#0E3A29] text-white hover:bg-[#10281E] hover:shadow-md cursor-pointer active:translate-y-0.5"
-                : "bg-[#D8D4CA] text-[#8A8D80] cursor-not-allowed opacity-70"
-            }`}
-          >
-            <span>
-              {salvando
-                ? "Salvando..."
-                : isEditing
-                  ? "Salvar alterações"
-                  : "Criar atividade"}
-            </span>
-          </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={!camposObrigatoriosPreenchidos || salvando}
+                className={`inline-flex items-center justify-center rounded-full px-6 py-2.5 text-xs font-semibold shadow-xs transition-all ${
+                  camposObrigatoriosPreenchidos && !salvando
+                    ? "bg-[#0E3A29] text-white hover:bg-[#10281E] hover:shadow-md cursor-pointer active:translate-y-0.5"
+                    : "bg-[#D8D4CA] text-[#8A8D80] cursor-not-allowed opacity-70"
+                }`}
+              >
+                <span>
+                  {salvando
+                    ? "Salvando..."
+                    : isEditing
+                      ? "Salvar alterações"
+                      : "Criar atividade"}
+                </span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

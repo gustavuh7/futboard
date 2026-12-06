@@ -690,7 +690,16 @@ export default function SessaoModal({
                               )}
                           </div>
 
-                          {!somenteVisualizacao && (
+                          {somenteVisualizacao ? (
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicaoAtividadeSessao(atv)}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#E4DFD2] bg-white px-3 py-1 text-[11px] font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
+                              aria-label={`Visualizar atividade ${atv.nome}`}
+                            >
+                              <span>Visualizar</span>
+                            </button>
+                          ) : (
                             <div className="flex shrink-0 items-center gap-1">
                               <button
                                 type="button"
@@ -793,6 +802,7 @@ export default function SessaoModal({
         isOpen={modalAtividadeOpen}
         initialData={atividadeEditando}
         atividadesDaSessao={atividades}
+        somenteVisualizacao={somenteVisualizacao}
         onClose={fecharModalAtividadeSessao}
         onSave={handleSalvarAtividade}
       />

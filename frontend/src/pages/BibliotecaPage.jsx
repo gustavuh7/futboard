@@ -360,6 +360,7 @@ export default function BibliotecaPage({ onSelectNav }) {
                     key={atv.id}
                     atividade={atv}
                     onEdit={podeEditar ? abrirModalEdicao : undefined}
+                    onView={!podeEditar ? abrirModalEdicao : undefined}
                   />
                 ))}
               </section>
@@ -399,6 +400,7 @@ export default function BibliotecaPage({ onSelectNav }) {
         <AtividadeBibliotecaModal
           isOpen={modalOpen}
           initialData={atividadeEditando}
+          somenteVisualizacao={!podeEditar}
           onClose={fecharModal}
           onSave={salvarAtividade}
         />
