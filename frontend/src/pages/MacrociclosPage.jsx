@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../contexts/AuthContext.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import KpiCard from "../components/KpiCard.jsx";
 import MacrocicloCard from "../components/MacrocicloCard.jsx";
@@ -22,6 +23,7 @@ function obterStatusPorDatas(dataInicio, dataTermino) {
 }
 
 export default function MacrociclosPage({ onSelectNav }) {
+  const { podeEditar } = useAuth();
   const [macrociclos, setMacrociclos] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [carregando, setCarregando] = useState(true);
@@ -196,13 +198,15 @@ export default function MacrociclosPage({ onSelectNav }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={abrirModalCadastro}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
-        >
-          <span>+ Novo macrociclo</span>
-        </button>
+        {podeEditar && (
+          <button
+            type="button"
+            onClick={abrirModalCadastro}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
+          >
+            <span>+ Novo macrociclo</span>
+          </button>
+        )}
       </header>
 
       {/* Conteúdo Principal */}
@@ -224,26 +228,28 @@ export default function MacrociclosPage({ onSelectNav }) {
               Macrociclos
             </h1>
 
-            <button
-              type="button"
-              onClick={abrirModalCadastro}
-              className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
-            >
-              <svg
-                className="h-4 w-4 text-[#FFFFFF]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
+            {podeEditar && (
+              <button
+                type="button"
+                onClick={abrirModalCadastro}
+                className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 5v14M5 12h14"
-                />
-              </svg>
-              <span>Novo macrociclo</span>
-            </button>
+                <svg
+                  className="h-4 w-4 text-[#FFFFFF]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 5v14M5 12h14"
+                  />
+                </svg>
+                <span>Novo macrociclo</span>
+              </button>
+            )}
           </div>
 
           {/* 3 Cards de Indicadores */}
@@ -270,7 +276,7 @@ export default function MacrociclosPage({ onSelectNav }) {
                 <MacrocicloCard
                   key={macro.id}
                   macrociclo={macro}
-                  onEditMacrociclo={abrirModalEdicao}
+                  onEditMacrociclo={podeEditar ? abrirModalEdicao : undefined}
                 />
               ))
             )}

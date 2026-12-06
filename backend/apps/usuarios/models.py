@@ -11,6 +11,10 @@ class PerfilAcesso(models.Model):
         RECUSADA = "RECUSADA", "Recusada"
         REVOGADA = "REVOGADA", "Revogada"
 
+    class NivelAcesso(models.TextChoices):
+        EDITOR = "EDITOR", "Edição completa"
+        VISUALIZADOR = "VISUALIZADOR", "Somente visualização"
+
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -23,6 +27,12 @@ class PerfilAcesso(models.Model):
         max_length=12,
         choices=Situacao.choices,
         default=Situacao.PENDENTE,
+    )
+
+    nivel_acesso = models.CharField(
+        max_length=16,
+        choices=NivelAcesso.choices,
+        default=NivelAcesso.EDITOR,
     )
 
     criado_em = models.DateTimeField(auto_now_add=True)

@@ -590,3 +590,139 @@ class RenovacaoConcorrenteTests(TransactionTestCase):
         self.assertCountEqual([resposta.status_code for resposta in respostas], [200, 401])
         self.assertEqual(OutstandingToken.objects.count(), 2)
         self.assertEqual(BlacklistedToken.objects.count(), 1)
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "testes-visualizador-usuarios",
+        },
+    }
+)
+class NivelAcessoVisualizadorTests(TestCase):
+    senha = "SenhaVisualizador#2026"
+
+    def setUp(self):
+        cache.clear()
+        self.User = get_user_model()
+        self.usuario = self.User.objects.create_user(
+            username="olheiro@example.com",
+            email="olheiro@example.com",
+            password=self.senha,
+            is_active=True,
+        )
+        self.perfil = PerfilAcesso.objects.create(
+            usuario=self.usuario,
+            nome_completo="Analista Visualizador",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+
+    def _login(self):
+        resp = self.client.post(
+            reverse("usuarios:login"),
+            {"email": self.usuario.email, "senha": self.senha},
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        return resp.json()
+
+    def test_visualizador_login_me_refresh_e_logout(self):
+        dados_login = self._login()
+        self.assertEqual(dados_login["usuario"]["nivel_acesso"], "VISUALIZADOR")
+        self.assertIs(dados_login["usuario"]["pode_editar"], False)
+
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {dados_login['access']}"}
+        resp_me = self.client.get(reverse("usuarios:me"), **headers)
+        self.assertEqual(resp_me.status_code, 200)
+        self.assertEqual(resp_me.json()["nivel_acesso"], "VISUALIZADOR")
+        self.assertIs(resp_me.json()["pode_editar"], False)
+
+        resp_refresh = self.client.post(
+            reverse("usuarios:token-refresh"),
+            {"refresh": dados_login["refresh"]},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_refresh.status_code, 200)
+        novo_refresh = resp_refresh.json()["refresh"]
+
+        resp_logout = self.client.post(
+            reverse("usuarios:logout"),
+            {"refresh": novo_refresh},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(resp_logout.status_code, 204)
+
+    def test_visualizador_le_endpoints_e_bloqueia_escrita_com_codigo_especifico(self):
+        dados_login = self._login()
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {dados_login['access']}"}
+
+        # Leitura liberada (200 OK)
+        for url_name in (
+            "ciclos:macrociclo-list-create",
+            "treinos:sessao-list-create",
+            "treinos:biblioteca-list-create",
+            "treinos:comportamento-list-create",
+            "treinos:atributo-tecnico-list-create",
+            "treinos:indicadores-treino",
+        ):
+            with self.subTest(url_name=url_name):
+                resp = self.client.get(reverse(url_name), **headers)
+                self.assertEqual(resp.status_code, 200)
+
+        # Escrita bloqueada (403 com codigo="somente_visualizacao")
+        for metodo, url, payload in (
+            (
+                "post",
+                reverse("ciclos:macrociclo-list-create"),
+                {"nome": "Macro", "data_inicio": "2026-01-01", "data_termino": "2026-12-31"},
+            ),
+            (
+                "post",
+                reverse("treinos:biblioteca-list-create"),
+                {"nome": "Atv", "tipologia": "Rondo", "tipo_ssp": "Especial"},
+            ),
+            (
+                "patch",
+                reverse("treinos:biblioteca-detail", args=[1]),
+                {"nome": "Editado"},
+            ),
+            (
+                "put",
+                reverse("treinos:comportamento-detail", args=[1]),
+                {"nome": "Editado"},
+            ),
+            (
+                "delete",
+                reverse("treinos:biblioteca-imagem", args=[1]),
+                {},
+            ),
+        ):
+            with self.subTest(metodo=metodo, url=url):
+                resp = getattr(self.client, metodo)(
+                    url, payload, content_type="application/json", **headers
+                )
+                self.assertEqual(resp.status_code, 403)
+                self.assertEqual(resp.json().get("codigo"), "somente_visualizacao")
+
+    def test_rebaixamento_para_visualizador_bloqueia_token_ja_emitido_imediatamente(self):
+        self.perfil.nivel_acesso = PerfilAcesso.NivelAcesso.EDITOR
+        self.perfil.save(update_fields=["nivel_acesso"])
+
+        dados_login = self._login()
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {dados_login['access']}"}
+
+        # Rebaixa no banco para VISUALIZADOR com JWT ainda válido
+        self.perfil.nivel_acesso = PerfilAcesso.NivelAcesso.VISUALIZADOR
+        self.perfil.save(update_fields=["nivel_acesso"])
+
+        resp = self.client.post(
+            reverse("treinos:comportamento-list-create"),
+            {"nome": "Teste Bloqueio"},
+            content_type="application/json",
+            **headers,
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json().get("codigo"), "somente_visualizacao")

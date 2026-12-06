@@ -57,13 +57,22 @@ export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
     ? calcularProgresso(mesociclo.dataInicio, mesociclo.dataTermino)
     : 0;
 
+  const Wrapper = onEditMesociclo ? "button" : "article";
+  const wrapperProps = onEditMesociclo
+    ? {
+        type: "button",
+        onClick: () => onEditMesociclo(mesociclo),
+        "aria-label": `Editar ${mesociclo.nome}`,
+        className:
+          "fb-card block w-full border-[#E4DFD2] bg-[#FFFFFF] px-5 py-4 text-left transition hover:border-[#0E3A29]/40 hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#C6E96B]/50 sm:px-6",
+      }
+    : {
+        className:
+          "fb-card block w-full border-[#E4DFD2] bg-[#FFFFFF] px-5 py-4 text-left sm:px-6",
+      };
+
   return (
-    <button
-      type="button"
-      onClick={() => onEditMesociclo(mesociclo)}
-      aria-label={`Editar ${mesociclo.nome}`}
-      className="fb-card block w-full border-[#E4DFD2] bg-[#FFFFFF] px-5 py-4 text-left transition hover:border-[#0E3A29]/40 hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#C6E96B]/50 sm:px-6"
-    >
+    <Wrapper {...wrapperProps}>
       <div className="flex items-stretch gap-4">
         {/* Barra lateral de status */}
         <span
@@ -107,6 +116,6 @@ export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
           )}
         </div>
       </div>
-    </button>
+    </Wrapper>
   );
 }

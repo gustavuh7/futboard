@@ -150,3 +150,23 @@ class PerfilAcessoAdminTests(TestCase):
                 self.acao("aprovar")
 
         self.assert_estado(Situacao.PENDENTE, False)
+
+    def test_admin_aprova_visualizador_e_alterna_nivel_acesso(self):
+        self.assertRedirects(self.acao("aprovar_visualizador"), self.lista)
+
+        self.assert_estado(Situacao.APROVADA, True)
+        self.assertEqual(self.perfil.nivel_acesso, PerfilAcesso.NivelAcesso.VISUALIZADOR)
+
+        login_resp = self.login_api()
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertEqual(login_resp.json()["usuario"]["nivel_acesso"], "VISUALIZADOR")
+        self.assertIs(login_resp.json()["usuario"]["pode_editar"], False)
+
+        # Alterna para editor e depois volta para visualizador
+        self.assertRedirects(self.acao("definir_editor"), self.lista)
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.nivel_acesso, PerfilAcesso.NivelAcesso.EDITOR)
+
+        self.assertRedirects(self.acao("definir_visualizador"), self.lista)
+        self.perfil.refresh_from_db()
+        self.assertEqual(self.perfil.nivel_acesso, PerfilAcesso.NivelAcesso.VISUALIZADOR)

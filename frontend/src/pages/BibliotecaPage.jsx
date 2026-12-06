@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useAuth } from "../contexts/AuthContext.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import AtividadeBibliotecaCard from "../components/AtividadeBibliotecaCard.jsx";
 import AtividadeBibliotecaModal from "../components/AtividadeBibliotecaModal.jsx";
@@ -6,6 +7,7 @@ import api from "../services/api.js";
 import { obterUrlsYouTube } from "../utils/youtube.js";
 
 export default function BibliotecaPage({ onSelectNav }) {
+  const { podeEditar } = useAuth();
   const [atividades, setAtividades] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [carregando, setCarregando] = useState(true);
@@ -247,13 +249,15 @@ export default function BibliotecaPage({ onSelectNav }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={abrirModalCadastro}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
-        >
-          <span>+ Novo</span>
-        </button>
+        {podeEditar && (
+          <button
+            type="button"
+            onClick={abrirModalCadastro}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
+          >
+            <span>+ Novo</span>
+          </button>
+        )}
       </header>
 
       {/* Conteúdo Principal */}
@@ -278,26 +282,28 @@ export default function BibliotecaPage({ onSelectNav }) {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={abrirModalCadastro}
-              className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
-            >
-              <svg
-                className="h-4 w-4 text-[#FFFFFF]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
+            {podeEditar && (
+              <button
+                type="button"
+                onClick={abrirModalCadastro}
+                className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 5v14M5 12h14"
-                />
-              </svg>
-              <span>Novo</span>
-            </button>
+                <svg
+                  className="h-4 w-4 text-[#FFFFFF]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 5v14M5 12h14"
+                  />
+                </svg>
+                <span>Novo</span>
+              </button>
+            )}
           </div>
 
           {/* Estado de Carregamento */}
@@ -329,13 +335,15 @@ export default function BibliotecaPage({ onSelectNav }) {
                 Cadastre atividades na biblioteca para disponibilizá-las nas sessões de treino.
               </p>
 
-              <button
-                type="button"
-                onClick={abrirModalCadastro}
-                className="fb-btn-primary mt-6 inline-flex items-center gap-2 px-7 py-3 text-sm font-medium shadow-sm transition hover:shadow-md"
-              >
-                <span>Cadastrar Atividade</span>
-              </button>
+              {podeEditar && (
+                <button
+                  type="button"
+                  onClick={abrirModalCadastro}
+                  className="fb-btn-primary mt-6 inline-flex items-center gap-2 px-7 py-3 text-sm font-medium shadow-sm transition hover:shadow-md"
+                >
+                  <span>Cadastrar Atividade</span>
+                </button>
+              )}
             </div>
           ) : (
             /* Lista com Atividades Cadastradas (Fiel à Página 2 do PDF) */
@@ -351,7 +359,7 @@ export default function BibliotecaPage({ onSelectNav }) {
                   <AtividadeBibliotecaCard
                     key={atv.id}
                     atividade={atv}
-                    onEdit={abrirModalEdicao}
+                    onEdit={podeEditar ? abrirModalEdicao : undefined}
                   />
                 ))}
               </section>

@@ -41,31 +41,33 @@ export default function ComportamentoCard({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onEditComportamento(comportamento)}
-          className="shrink-0 rounded-full p-2 text-[#0E3A29] transition hover:bg-[#F5F2EA]"
-          aria-label={`Editar princípio tático ${comportamento.nome}`}
-        >
-          <svg
-            className="h-5 w-5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
+        {onEditComportamento && (
+          <button
+            type="button"
+            onClick={() => onEditComportamento(comportamento)}
+            className="shrink-0 rounded-full p-2 text-[#0E3A29] transition hover:bg-[#F5F2EA]"
+            aria-label={`Editar princípio tático ${comportamento.nome}`}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
-            />
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
-            />
-          </svg>
-        </button>
+            <svg
+              className="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+              />
+            </svg>
+          </button>
+        )}
       </div>
     </article>
   );

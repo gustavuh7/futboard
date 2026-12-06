@@ -1,4 +1,5 @@
 import React from "react";
+import { useAuth } from "../contexts/AuthContext.jsx";
 
 export default function Sidebar({
   activeNav = "biblioteca",
@@ -13,6 +14,7 @@ export default function Sidebar({
   totalComportamentos = 0,
   totalAtributosTecnicos = 0,
 }) {
+  const { usuario, podeEditar } = useAuth();
   const handleSelect = (itemKey) => {
     if (onSelectNav) onSelectNav(itemKey);
     if (onCloseMobile) onCloseMobile();
@@ -482,8 +484,13 @@ export default function Sidebar({
               Sub-17 · 2026
             </p>
             <p className="truncate text-[10px] text-[#8A8D80]/80">
-              Marcus V. Rodrigues
+              {usuario?.nome_completo || "Marcus V. Rodrigues"}
             </p>
+            {!podeEditar && (
+              <span className="mt-1.5 inline-flex items-center rounded-full border border-[#C6E96B]/40 bg-[#C6E96B]/15 px-2 py-0.5 font-mono text-[10px] font-medium text-[#C6E96B]">
+                Somente visualização
+              </span>
+            )}
           </div>
         </div>
         <button

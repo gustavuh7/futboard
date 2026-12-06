@@ -22,6 +22,7 @@ let renovacao = null;
 let encerramento = null;
 let geracao = 0;
 const ouvintes = new Set();
+const ouvintesSomenteVisualizacao = new Set();
 
 function persistirRefresh(token) {
   try {
@@ -92,6 +93,13 @@ api.interceptors.response.use(undefined, async (erro) => {
   if (status === 403 && data?.codigo === "acesso_revogado") {
     limparAutenticacao(obterMensagemErro(erro, "Sua conta não está autorizada."));
   }
+  if (status === 403 && data?.codigo === "somente_visualizacao") {
+    const msg = obterMensagemErro(
+      erro,
+      "Sua conta possui acesso apenas para visualização.",
+    );
+    ouvintesSomenteVisualizacao.forEach((ouvinte) => ouvinte(msg));
+  }
   if (status === 401 && data?.code === "user_inactive") {
     limparAutenticacao(AVISO_CONTA_INATIVA);
   }
@@ -113,6 +121,11 @@ api.interceptors.response.use(undefined, async (erro) => {
 export function observarFimDaAutenticacao(ouvinte) {
   ouvintes.add(ouvinte);
   return () => ouvintes.delete(ouvinte);
+}
+
+export function observarSomenteVisualizacao(ouvinte) {
+  ouvintesSomenteVisualizacao.add(ouvinte);
+  return () => ouvintesSomenteVisualizacao.delete(ouvinte);
 }
 
 export async function verificarAutenticacao() {

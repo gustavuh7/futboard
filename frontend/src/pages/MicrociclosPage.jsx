@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useAuth } from "../contexts/AuthContext.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import KpiCard from "../components/KpiCard.jsx";
 import MicrocicloCard from "../components/MicrocicloCard.jsx";
@@ -13,6 +14,7 @@ function obterStatusPorDatas(dataInicio, dataTermino) {
 }
 
 export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
+  const { podeEditar } = useAuth();
   const [microciclos, setMicrociclos] = useState([]);
   const [mesociclos, setMesociclos] = useState([]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -236,13 +238,15 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={abrirModalCadastro}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
-        >
-          <span>+ Novo microciclo</span>
-        </button>
+        {podeEditar && (
+          <button
+            type="button"
+            onClick={abrirModalCadastro}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#C6E96B] px-3.5 py-1.5 text-xs font-semibold text-[#10281E]"
+          >
+            <span>+ Novo microciclo</span>
+          </button>
+        )}
       </header>
 
       {/* Conteúdo Principal */}
@@ -269,26 +273,28 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={abrirModalCadastro}
-              className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
-            >
-              <svg
-                className="h-4 w-4 text-[#FFFFFF]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
+            {podeEditar && (
+              <button
+                type="button"
+                onClick={abrirModalCadastro}
+                className="fb-btn-primary inline-flex items-center justify-center gap-2.5 self-start px-6 py-3 text-sm font-medium shadow-xs sm:self-auto"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 5v14M5 12h14"
-                />
-              </svg>
-              <span>Novo microciclo</span>
-            </button>
+                <svg
+                  className="h-4 w-4 text-[#FFFFFF]"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 5v14M5 12h14"
+                  />
+                </svg>
+                <span>Novo microciclo</span>
+              </button>
+            )}
           </div>
 
           {/* Indicadores */}
@@ -318,14 +324,15 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
               <p className="text-sm text-[#8A8D80]">Carregando microciclos...</p>
             ) : listaProcessada.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#E4DFD2] bg-white/40 p-8 text-center text-sm text-[#8A8D80]">
-                Nenhum microciclo cadastrado até o momento. Clique em "+ Novo microciclo" para começar.
+                Nenhum microciclo cadastrado até o momento.
+                {podeEditar ? ' Clique em "+ Novo microciclo" para começar.' : ""}
               </div>
             ) : (
               listaProcessada.map((micro) => (
                 <MicrocicloCard
                   key={micro.id}
                   microciclo={micro}
-                  onEditMicrociclo={abrirModalEdicao}
+                  onEditMicrociclo={podeEditar ? abrirModalEdicao : undefined}
                 />
               ))
             )}
