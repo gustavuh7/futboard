@@ -287,6 +287,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
     codigo = serializers.CharField(max_length=20, required=False, allow_blank=True)
     tipologia = serializers.CharField(max_length=255)
     atividade_ssp = serializers.ReadOnlyField()
+    descricao = serializers.CharField(required=False, allow_blank=True, default="")
     video_url = serializers.CharField(
         max_length=500, required=False, allow_blank=True, default=""
     )
@@ -312,6 +313,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
             "fases_jogo",
             "comportamentos",
             "atributos_tecnicos",
+            "descricao",
             "video_url",
             "video_embed_url",
             "video_thumbnail_url",
@@ -348,6 +350,9 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
         if not nome:
             raise serializers.ValidationError("O nome da atividade é obrigatório.")
         return nome
+
+    def validate_descricao(self, value):
+        return (value or "").strip()
 
     def validate_codigo(self, value):
         codigo = (value or "").strip().upper()
@@ -487,6 +492,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
     nome = serializers.CharField(max_length=255, required=False, allow_blank=True)
     tipologia = serializers.CharField(max_length=255, required=False, allow_blank=True)
     tipo_ssp = serializers.CharField(max_length=20, required=False, allow_blank=True)
+    descricao = serializers.CharField(required=False, allow_blank=True, default="")
     atividade_ssp = serializers.ReadOnlyField()
 
     class Meta:
@@ -512,6 +518,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
             "fases_jogo",
             "comportamentos",
             "atributos_tecnicos",
+            "descricao",
             "criado_em",
             "atualizado_em",
         ]
@@ -526,6 +533,9 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
 
     def validate_nome(self, value):
         return " ".join((value or "").split())
+
+    def validate_descricao(self, value):
+        return (value or "").strip()
 
     def validate_codigo(self, value):
         return (value or "").strip().upper()

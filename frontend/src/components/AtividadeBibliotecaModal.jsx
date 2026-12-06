@@ -90,6 +90,7 @@ export default function AtividadeBibliotecaModal({
   const [fasesJogo, setFasesJogo] = useState([]);
   const [comportamentos, setComportamentos] = useState([]);
   const [atributosTecnicos, setAtributosTecnicos] = useState([]);
+  const [descricao, setDescricao] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const [imagemArquivo, setImagemArquivo] = useState(null);
   const [imagemPreviewUrl, setImagemPreviewUrl] = useState("");
@@ -145,6 +146,7 @@ export default function AtividadeBibliotecaModal({
     setFasesJogo([]);
     setComportamentos([]);
     setAtributosTecnicos([]);
+    setDescricao("");
     setVideoUrl("");
     revogarObjectUrl();
     setImagemArquivo(null);
@@ -217,6 +219,7 @@ export default function AtividadeBibliotecaModal({
             ? [...initialData.atributos_tecnicos]
             : [],
         );
+        setDescricao(initialData.descricao || "");
         setVideoUrl(initialData.video_url || "");
         revogarObjectUrl();
         setImagemArquivo(null);
@@ -889,6 +892,7 @@ export default function AtividadeBibliotecaModal({
       fases_jogo: fasesJogo,
       comportamentos,
       atributos_tecnicos: atributosTecnicos,
+      descricao: descricao.trim(),
       video_url: videoUrlLimpa,
     };
 
@@ -1537,6 +1541,25 @@ export default function AtividadeBibliotecaModal({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Descrição (Opcional) */}
+          <div>
+            <label
+              htmlFor="campo-descricao"
+              className="mb-1 block text-xs font-medium text-[#10281E]"
+            >
+              Descrição <span className="text-[#8A8D80]">(opcional)</span>
+            </label>
+            <textarea
+              id="campo-descricao"
+              rows={3}
+              value={descricao}
+              disabled={somenteVisualizacao}
+              onChange={(e) => setDescricao(e.target.value)}
+              placeholder="Descreva o objetivo, organização ou regras da atividade..."
+              className="w-full resize-y rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
+            />
           </div>
 
           {/* LINHA 5: Imagem da Atividade (Opcional - Cloudinary) */}

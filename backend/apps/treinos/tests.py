@@ -3908,3 +3908,196 @@ class InformacoesComportamentosTreinoApiTests(UsuarioAprovadoMixin, APITestCase)
             self.assertEqual(body["minutos_totais_comportamentos"], 0)
             self.assertEqual(body["comportamentos"], [])
             self.assertEqual(body["mensagem"], MENSAGEM_COMPORTAMENTO_VAZIO)
+
+
+class AtividadeDescricaoAPITests(UsuarioAprovadoMixin, APITestCase):
+    """Testa o campo opcional descricao na Biblioteca e na Sessão."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_biblioteca = "/api/treinos/biblioteca/"
+        self.url_atividades_sessao = "/api/treinos/atividades-sessao/"
+        self.macro = Macrociclo.objects.create(
+            nome="2026",
+            data_inicio=date(2026, 8, 1),
+            data_termino=date(2026, 12, 31),
+        )
+        self.me1 = Mesociclo.objects.create(
+            macrociclo=self.macro,
+            nome="ME1",
+            data_inicio=date(2026, 8, 1),
+            data_termino=date(2026, 8, 31),
+        )
+        self.mc1 = Microciclo.objects.create(
+            mesociclo=self.me1,
+            nome="MC1",
+            data_inicio=date(2026, 8, 1),
+            data_termino=date(2026, 8, 7),
+        )
+        self.sessao1 = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="S01",
+            data=date(2026, 8, 1),
+        )
+        self.sessao2 = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="S02",
+            data=date(2026, 8, 2),
+        )
+
+    def test_criar_e_editar_atividade_biblioteca_com_e_sem_descricao(self):
+        # Criação sem descrição
+        r_sem = self.client.post(
+            self.url_biblioteca,
+            {
+                "nome": "Rondo 4x2",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+            },
+            format="json",
+        )
+        self.assertEqual(r_sem.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r_sem.json()["descricao"], "")
+
+        # Criação com descrição e quebras de linha preservadas
+        r_com = self.client.post(
+            self.url_biblioteca,
+            {
+                "nome": "Posse 5x5+2",
+                "tipologia": "Jogo Posicional",
+                "tipo_ssp": "Dirigido",
+                "descricao": "  Objetivo: manter posse.\nRegra: máximo 2 toques.  ",
+            },
+            format="json",
+        )
+        self.assertEqual(r_com.status_code, status.HTTP_201_CREATED)
+        body = r_com.json()
+        self.assertEqual(
+            body["descricao"],
+            "Objetivo: manter posse.\nRegra: máximo 2 toques.",
+        )
+
+        # Edição da descrição na biblioteca
+        r_patch = self.client.patch(
+            f"{self.url_biblioteca}{body['id']}/",
+            {"descricao": "  Nova descrição atualizada\nCom segunda linha  "},
+            format="json",
+        )
+        self.assertEqual(r_patch.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            r_patch.json()["descricao"],
+            "Nova descrição atualizada\nCom segunda linha",
+        )
+
+    def test_atividade_sessao_vinculada_herda_descricao_da_biblioteca(self):
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Jogo Posicional 6x6",
+            tipologia="Jogo Posicional",
+            tipo_ssp="Dirigido",
+            descricao="Descrição vinda da biblioteca.\nLinha 2.",
+        )
+
+        response = self.client.post(
+            self.url_atividades_sessao,
+            {
+                "sessao": self.sessao1.id,
+                "atividade_biblioteca": bib.id,
+                "ordem": 1,
+                "tempo": 20,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.json()["descricao"],
+            "Descrição vinda da biblioteca.\nLinha 2.",
+        )
+
+    def test_editar_descricao_biblioteca_propaga_para_sessoes_vinculadas(self):
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Transição 3x2",
+            tipologia="Situação",
+            tipo_ssp="Dirigido",
+            descricao="Descrição inicial",
+        )
+        uso1 = AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=15,
+            descricao=bib.descricao,
+        )
+        uso2 = AtividadeSessao.objects.create(
+            sessao=self.sessao2,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=20,
+            descricao=bib.descricao,
+        )
+
+        # Atualiza na biblioteca
+        r_update = self.client.patch(
+            f"{self.url_biblioteca}{bib.id}/",
+            {"descricao": "Descrição propagada\nPara todas as sessões"},
+            format="json",
+        )
+        self.assertEqual(r_update.status_code, status.HTTP_200_OK)
+
+        uso1.refresh_from_db()
+        uso2.refresh_from_db()
+        self.assertEqual(uso1.descricao, "Descrição propagada\nPara todas as sessões")
+        self.assertEqual(uso2.descricao, "Descrição propagada\nPara todas as sessões")
+
+        # Limpeza para "" também propaga
+        r_clear = self.client.patch(
+            f"{self.url_biblioteca}{bib.id}/",
+            {"descricao": ""},
+            format="json",
+        )
+        self.assertEqual(r_clear.status_code, status.HTTP_200_OK)
+
+        uso1.refresh_from_db()
+        uso2.refresh_from_db()
+        self.assertEqual(uso1.descricao, "")
+        self.assertEqual(uso2.descricao, "")
+
+    def test_editar_descricao_na_sessao_nao_altera_biblioteca(self):
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Circuito Técnico",
+            tipologia="Dinâmica de Passe",
+            tipo_ssp="Especial",
+            descricao="Descrição original da biblioteca",
+        )
+        uso = AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=18,
+            descricao=bib.descricao,
+        )
+
+        r_sessao = self.client.patch(
+            f"{self.url_atividades_sessao}{uso.id}/",
+            {"descricao": "Ajuste específico apenas desta sessão"},
+            format="json",
+        )
+        self.assertEqual(r_sessao.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            r_sessao.json()["descricao"],
+            "Ajuste específico apenas desta sessão",
+        )
+
+        bib.refresh_from_db()
+        self.assertEqual(bib.descricao, "Descrição original da biblioteca")

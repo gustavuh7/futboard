@@ -207,6 +207,7 @@ export default function SessoesPage({ onSelectNav, contextoNavegacao }) {
                 fases_jogo: atv.fases_jogo || [],
                 comportamentos: atv.comportamentos || [],
                 atributos_tecnicos: atv.atributos_tecnicos || [],
+                descricao: atv.descricao || "",
               };
               const respAtv = await api.post(
                 "/treinos/atividades-sessao/",
@@ -281,6 +282,7 @@ export default function SessoesPage({ onSelectNav, contextoNavegacao }) {
               fases_jogo: atv.fases_jogo || [],
               comportamentos: atv.comportamentos || [],
               atributos_tecnicos: atv.atributos_tecnicos || [],
+              descricao: atv.descricao || "",
             };
             const respAtv = await api.post(
               "/treinos/atividades-sessao/",
