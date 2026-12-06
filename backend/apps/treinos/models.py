@@ -546,6 +546,7 @@ class AtividadeBiblioteca(models.Model):
     fases_jogo = models.JSONField(default=list, blank=True)
     comportamentos = models.JSONField(default=list, blank=True)
     atributos_tecnicos = models.JSONField(default=list, blank=True)
+    descricao = models.TextField(blank=True, default="")
     video_url = models.URLField(max_length=500, blank=True, default="")
     imagem_url = models.URLField(max_length=500, blank=True, default="")
     imagem_public_id = models.CharField(max_length=255, blank=True, default="")
@@ -566,6 +567,7 @@ class AtividadeBiblioteca(models.Model):
         "fases_jogo",
         "comportamentos",
         "atributos_tecnicos",
+        "descricao",
     )
 
     class Meta:
@@ -610,6 +612,8 @@ class AtividadeBiblioteca(models.Model):
 
         if self.codigo:
             self.codigo = self.codigo.strip().upper()
+
+        self.descricao = (self.descricao or "").strip()
 
         try:
             self.video_url = normalizar_url_youtube(self.video_url)
@@ -758,6 +762,7 @@ class AtividadeSessao(models.Model):
     fases_jogo = models.JSONField(default=list, blank=True)
     comportamentos = models.JSONField(default=list, blank=True)
     atributos_tecnicos = models.JSONField(default=list, blank=True)
+    descricao = models.TextField(blank=True, default="")
 
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -775,6 +780,7 @@ class AtividadeSessao(models.Model):
         "fases_jogo",
         "comportamentos",
         "atributos_tecnicos",
+        "descricao",
     )
 
     class Meta:
@@ -803,6 +809,8 @@ class AtividadeSessao(models.Model):
 
         if self.codigo:
             self.codigo = self.codigo.strip().upper()
+
+        self.descricao = (self.descricao or "").strip()
 
         if self.orientacao == "PDI":
             # RN01: PDI dispensa dimensões.

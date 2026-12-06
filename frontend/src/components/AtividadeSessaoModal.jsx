@@ -96,6 +96,7 @@ export default function AtividadeSessaoModal({
   const [comportamentos, setComportamentos] = useState([]);
   const [catalogoComportamentos, setCatalogoComportamentos] = useState([]);
   const [atributosTecnicos, setAtributosTecnicos] = useState([]);
+  const [descricao, setDescricao] = useState("");
 
   // Controle do dropdown aberto ('tipologias' | 'momentos' | 'fases' | 'comportamentos' | 'atributos' | null)
   const [abertoDropdown, setAbertoDropdown] = useState(null);
@@ -134,6 +135,7 @@ export default function AtividadeSessaoModal({
     setFasesJogo([]);
     setComportamentos([]);
     setAtributosTecnicos([]);
+    setDescricao("");
     setAbertoDropdown(null);
     setInputTipologia("");
     setInputMomento("");
@@ -183,6 +185,7 @@ export default function AtividadeSessaoModal({
             ? [...initialData.atributos_tecnicos]
             : [],
         );
+        setDescricao(initialData.descricao || "");
         setAbertoDropdown(null);
         setInputComportamento("");
         setInputAtributo("");
@@ -846,6 +849,7 @@ export default function AtividadeSessaoModal({
       fases_jogo: [...fasesJogo],
       comportamentos: [...comportamentos],
       atributos_tecnicos: [...atributosTecnicos],
+      descricao: descricao.trim(),
     };
 
     try {
@@ -1493,6 +1497,25 @@ export default function AtividadeSessaoModal({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Descrição (Opcional) */}
+          <div>
+            <label
+              htmlFor="campo-descricao"
+              className="mb-1 block text-xs font-medium text-[#10281E]"
+            >
+              Descrição <span className="text-[#8A8D80]">(opcional)</span>
+            </label>
+            <textarea
+              id="campo-descricao"
+              rows={3}
+              value={descricao}
+              disabled={somenteVisualizacao}
+              onChange={(e) => setDescricao(e.target.value)}
+              placeholder="Descreva o objetivo, organização ou regras da atividade..."
+              className="w-full resize-y rounded-xl border border-[#E4DFD2] bg-[#FFFFFF] px-3.5 py-2.5 text-xs text-[#10281E] outline-none transition focus:border-[#0E3A29] focus:ring-1 focus:ring-[#0E3A29] disabled:cursor-default disabled:bg-[#FAF7F0] disabled:text-[#5B5F53]"
+            />
           </div>
         </form>
 

@@ -172,6 +172,7 @@ export default function SessaoModal({
       atributos_tecnicos: Array.isArray(dadosAtividade.atributos_tecnicos)
         ? [...dadosAtividade.atributos_tecnicos]
         : [],
+      descricao: (dadosAtividade.descricao || "").trim(),
     };
 
     if (atividadeEditando) {
@@ -193,6 +194,7 @@ export default function SessaoModal({
         fases_jogo: dadosAtividade.fases_jogo || [],
         comportamentos: dadosAtividade.comportamentos || [],
         atributos_tecnicos: dadosAtividade.atributos_tecnicos || [],
+        descricao: (dadosAtividade.descricao || "").trim(),
       };
 
       if (
@@ -244,6 +246,7 @@ export default function SessaoModal({
         fases_jogo: dadosAtividade.fases_jogo || [],
         comportamentos: dadosAtividade.comportamentos || [],
         atributos_tecnicos: dadosAtividade.atributos_tecnicos || [],
+        descricao: (dadosAtividade.descricao || "").trim(),
       };
 
       if (initialData?.id) {
@@ -346,6 +349,7 @@ export default function SessaoModal({
           atributos_tecnicos: Array.isArray(atv.atributos_tecnicos)
             ? [...atv.atributos_tecnicos]
             : [],
+          descricao: (atv.descricao || "").trim(),
         });
       });
 
@@ -369,6 +373,7 @@ export default function SessaoModal({
               fases_jogo: novaAtv.fases_jogo,
               comportamentos: novaAtv.comportamentos,
               atributos_tecnicos: novaAtv.atributos_tecnicos,
+              descricao: novaAtv.descricao || "",
             };
             const resp = await api.post("/treinos/atividades-sessao/", payloadAtv);
             if (resp?.data) {

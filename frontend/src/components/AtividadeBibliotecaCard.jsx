@@ -54,7 +54,9 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit, onView }) {
 
   const temImagem = Boolean(atividade.imagem_url);
   const temVideo = Boolean(atividade.video_embed_url);
-  const temArquivos = temImagem || temVideo;
+  const descricaoTexto = (atividade.descricao || "").trim();
+  const temDescricao = Boolean(descricaoTexto);
+  const temArquivos = temImagem || temVideo || temDescricao;
 
   return (
     <article className="fb-card overflow-hidden border-[#E4DFD2] bg-[#FFFFFF] p-5 transition-all hover:border-[#0E3A29]/30 sm:p-6">
@@ -254,36 +256,51 @@ export default function AtividadeBibliotecaCard({ atividade, onEdit, onView }) {
           </button>
 
           {arquivosAberto && (
-            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
-              {temImagem && (
-                <button
-                  type="button"
-                  onClick={() => setLightboxAberto(true)}
-                  className="group relative aspect-video w-full max-w-md overflow-hidden rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] transition hover:border-[#0E3A29]/60"
-                  aria-label={`Ampliar imagem da atividade ${atividade.nome || atividade.atividade_ssp}`}
-                >
-                  <img
-                    src={otimizarUrlImagemCloudinary(atividade.imagem_url)}
-                    alt={atividade.nome || atividade.atividade_ssp}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
-                  />
-                  <span className="absolute right-2 bottom-2 rounded-full bg-[#10281E]/75 px-2.5 py-0.5 font-mono text-[10px] font-medium text-white opacity-90 transition group-hover:opacity-100">
-                    Ampliar
-                  </span>
-                </button>
+            <div className="mt-3 space-y-3">
+              {(temImagem || temVideo) && (
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                  {temImagem && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxAberto(true)}
+                      className="group relative aspect-video w-full max-w-md overflow-hidden rounded-xl border border-[#E4DFD2] bg-[#FAF9F5] transition hover:border-[#0E3A29]/60"
+                      aria-label={`Ampliar imagem da atividade ${atividade.nome || atividade.atividade_ssp}`}
+                    >
+                      <img
+                        src={otimizarUrlImagemCloudinary(atividade.imagem_url)}
+                        alt={atividade.nome || atividade.atividade_ssp}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+                      />
+                      <span className="absolute right-2 bottom-2 rounded-full bg-[#10281E]/75 px-2.5 py-0.5 font-mono text-[10px] font-medium text-white opacity-90 transition group-hover:opacity-100">
+                        Ampliar
+                      </span>
+                    </button>
+                  )}
+
+                  {temVideo && (
+                    <div className="aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
+                      <iframe
+                        src={`${atividade.video_embed_url}?rel=0`}
+                        title={atividade.nome || atividade.atividade_ssp}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                      />
+                    </div>
+                  )}
+                </div>
               )}
 
-              {temVideo && (
-                <div className="aspect-video w-full max-w-md overflow-hidden rounded-xl bg-black">
-                  <iframe
-                    src={`${atividade.video_embed_url}?rel=0`}
-                    title={atividade.nome || atividade.atividade_ssp}
-                    className="h-full w-full"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    referrerPolicy="strict-origin-when-cross-origin"
-                  />
+              {temDescricao && (
+                <div className="rounded-xl border border-[#E4DFD2]/80 bg-[#FAF9F5] p-3.5">
+                  <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#8A8D80]">
+                    Descrição
+                  </span>
+                  <p className="mt-1.5 whitespace-pre-line break-words text-xs leading-relaxed text-[#10281E]">
+                    {descricaoTexto}
+                  </p>
                 </div>
               )}
             </div>
