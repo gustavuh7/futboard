@@ -4101,3 +4101,121 @@ class AtividadeDescricaoAPITests(UsuarioAprovadoMixin, APITestCase):
 
         bib.refresh_from_db()
         self.assertEqual(bib.descricao, "Descrição original da biblioteca")
+
+    def test_rejeita_overflow_float_e_dimensoes_acima_do_limite_na_biblioteca(self):
+        """Previne Stored DoS via Infinity em FloatField na biblioteca (VULN-04)."""
+        for comprimento, largura in ((1e200, 1e200), (500.1, 20.0)):
+            resposta = self.client.post(
+                self.url_biblioteca,
+                {
+                    "nome": "Atividade Overflow",
+                    "tipologia": "Rondo",
+                    "tipo_ssp": "Especial",
+                    "comprimento": comprimento,
+                    "largura": largura,
+                    "numero_jogadores": 10,
+                },
+                format="json",
+            )
+            self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("comprimento", resposta.json())
+
+        resposta_jogadores = self.client.post(
+            self.url_biblioteca,
+            {
+                "nome": "Atividade Excesso Jogadores",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "comprimento": 50,
+                "largura": 50,
+                "numero_jogadores": 201,
+            },
+            format="json",
+        )
+        self.assertEqual(resposta_jogadores.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("numero_jogadores", resposta_jogadores.json())
+
+        # Listagem continua respondendo JSON válido (200 OK)
+        self.assertEqual(self.client.get(self.url_biblioteca).status_code, status.HTTP_200_OK)
+
+    def test_rejeita_overflow_float_e_limites_excedidos_na_atividade_sessao(self):
+        """Previne Stored DoS via Infinity e valores extremos em AtividadeSessao (VULN-04)."""
+        resposta_overflow = self.client.post(
+            self.url_atividades_sessao,
+            {
+                "sessao": self.sessao1.id,
+                "nome": "Sessão Overflow",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "ordem": 1,
+                "tempo": 15,
+                "comprimento": 1e308,
+                "largura": 1e308,
+                "numero_jogadores": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(resposta_overflow.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("comprimento", resposta_overflow.json())
+
+        resposta_tempo = self.client.post(
+            self.url_atividades_sessao,
+            {
+                "sessao": self.sessao1.id,
+                "nome": "Sessão Tempo Extremo",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "ordem": 501,
+                "tempo": 601,
+            },
+            format="json",
+        )
+        self.assertEqual(resposta_tempo.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("ordem", resposta_tempo.json())
+        self.assertIn("tempo", resposta_tempo.json())
+
+        # Limite exato permitido deve ser aceito
+        resposta_limite = self.client.post(
+            self.url_atividades_sessao,
+            {
+                "sessao": self.sessao1.id,
+                "nome": "Campo Máximo Permitido",
+                "tipologia": "Rondo",
+                "tipo_ssp": "Especial",
+                "ordem": 1,
+                "tempo": 60,
+                "comprimento": 500,
+                "largura": 500,
+                "numero_jogadores": 200,
+            },
+            format="json",
+        )
+        self.assertEqual(resposta_limite.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(self.client.get(self.url_atividades_sessao).status_code, status.HTTP_200_OK)
+
+    def test_model_clean_rejeita_inf_e_nan_diretamente(self):
+        """Garante que AtividadeBiblioteca e AtividadeSessao rejeitam inf/nan no clean()."""
+        bib = AtividadeBiblioteca(
+            nome="Teste Inf",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            comprimento=float("inf"),
+            largura=20.0,
+            numero_jogadores=10,
+        )
+        with self.assertRaises(ValidationError):
+            bib.full_clean()
+
+        atv = AtividadeSessao(
+            sessao=self.sessao1,
+            nome="Teste NaN",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            ordem=1,
+            tempo=10,
+            comprimento=20.0,
+            largura=float("nan"),
+            numero_jogadores=10,
+        )
+        with self.assertRaises(ValidationError):
+            atv.full_clean()

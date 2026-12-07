@@ -19,6 +19,7 @@ from .models import (
     normalizar_tipologias_texto,
     preparar_nome_atributo_tecnico,
     sincronizar_comportamentos_taticos,
+    validar_medidas_espaco,
 )
 from .youtube import (
     normalizar_url_youtube,
@@ -442,14 +443,7 @@ class AtividadeBibliotecaSerializer(CatalogoAtributosTecnicosMixin, serializers.
                 }
             )
 
-        erros = {}
-        if comprimento is not None and comprimento <= 0:
-            erros["comprimento"] = "O comprimento deve ser maior que zero."
-        if largura is not None and largura <= 0:
-            erros["largura"] = "A largura deve ser maior que zero."
-        if numero_jogadores is not None and numero_jogadores <= 0:
-            erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
-
+        erros = validar_medidas_espaco(comprimento, largura, numero_jogadores)
         if erros:
             raise serializers.ValidationError(erros)
 
@@ -626,13 +620,7 @@ class AtividadeSessaoSerializer(CatalogoAtributosTecnicosMixin, serializers.Mode
                 }
             )
 
-        erros = {}
-        if comprimento is not None and comprimento <= 0:
-            erros["comprimento"] = "O comprimento deve ser maior que zero."
-        if largura is not None and largura <= 0:
-            erros["largura"] = "A largura deve ser maior que zero."
-        if numero_jogadores is not None and numero_jogadores <= 0:
-            erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
+        erros = validar_medidas_espaco(comprimento, largura, numero_jogadores)
         if erros:
             raise serializers.ValidationError(erros)
 
