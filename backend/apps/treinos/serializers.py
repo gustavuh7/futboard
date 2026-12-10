@@ -646,6 +646,7 @@ class IndicadoresTreinoSerializer(serializers.Serializer):
 
     numero_sessoes = serializers.IntegerField(read_only=True)
     minutos_totais = serializers.IntegerField(read_only=True)
+    minutos_totais_liquidos = serializers.IntegerField(source="minutos_totais", read_only=True)
     numero_execucoes = serializers.IntegerField(read_only=True)
     atividades_distintas = serializers.IntegerField(read_only=True)
     variabilidade = serializers.FloatField(read_only=True)

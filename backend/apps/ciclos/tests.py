@@ -816,18 +816,14 @@ class MesocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(bib.imagem_public_id, "futboard/biblioteca/rondo")
 
         # Dashboard reflete imediatamente a remoção dos dados do mesociclo excluído
-        resp_ind_meso = self.client.get(
-            f"/api/treinos/indicadores/?mesociclo={meso_alvo.id}"
-        )
+        resp_ind_meso = self.client.get(f"/api/treinos/indicadores/?mesociclo={meso_alvo.id}")
         self.assertEqual(resp_ind_meso.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind_meso.json()["minutos_totais_liquidos"], 0)
+        self.assertEqual(resp_ind_meso.json()["minutos_totais"], 0)
         self.assertEqual(resp_ind_meso.json()["numero_sessoes"], 0)
 
-        resp_ind_macro = self.client.get(
-            f"/api/treinos/indicadores/?macrociclo={macro.id}"
-        )
+        resp_ind_macro = self.client.get(f"/api/treinos/indicadores/?macrociclo={macro.id}")
         self.assertEqual(resp_ind_macro.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind_macro.json()["minutos_totais_liquidos"], 30)
+        self.assertEqual(resp_ind_macro.json()["minutos_totais"], 30)
         self.assertEqual(resp_ind_macro.json()["numero_sessoes"], 1)
 
     def test_editor_exclui_mesociclo_vazio(self):
@@ -872,9 +868,7 @@ class MesocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
             data_termino="2026-06-15",
         )
 
-        self.client.defaults["HTTP_AUTHORIZATION"] = (
-            f"Bearer {AccessToken.for_user(viewer)}"
-        )
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {AccessToken.for_user(viewer)}"
         resp = self.client.delete(f"{self.url_mesociclos}{meso.id}/")
 
         self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)

@@ -54,9 +54,7 @@ class MesocicloDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_destroy(self, instance):
         """Exclui de baixo para cima preservando macrociclo pai e biblioteca."""
         with transaction.atomic():
-            AtividadeSessao.objects.filter(
-                sessao__microciclo__mesociclo=instance
-            ).delete()
+            AtividadeSessao.objects.filter(sessao__microciclo__mesociclo=instance).delete()
             Sessao.objects.filter(microciclo__mesociclo=instance).delete()
             Microciclo.objects.filter(mesociclo=instance).delete()
             instance.delete()
