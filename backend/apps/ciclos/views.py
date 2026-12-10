@@ -1,6 +1,9 @@
 """Views da API de ciclos de periodização."""
 
+from django.db import transaction
 from rest_framework import generics
+
+from apps.treinos.models import AtividadeSessao, Sessao
 
 from .models import Macrociclo, Mesociclo, Microciclo
 from .serializers import (
@@ -17,11 +20,24 @@ class MacrocicloListCreateView(generics.ListCreateAPIView):
     serializer_class = MacrocicloSerializer
 
 
-class MacrocicloDetailView(generics.RetrieveUpdateAPIView):
-    """Consulta e permite editar um macrociclo existente."""
+class MacrocicloDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Consulta, edita e exclui em cascata um macrociclo existente."""
 
     queryset = Macrociclo.objects.all()
     serializer_class = MacrocicloSerializer
+
+    def perform_destroy(self, instance):
+        """Exclui de baixo para cima preservando atividades da biblioteca."""
+        with transaction.atomic():
+            AtividadeSessao.objects.filter(
+                sessao__microciclo__mesociclo__macrociclo=instance
+            ).delete()
+            Sessao.objects.filter(
+                microciclo__mesociclo__macrociclo=instance
+            ).delete()
+            Microciclo.objects.filter(mesociclo__macrociclo=instance).delete()
+            Mesociclo.objects.filter(macrociclo=instance).delete()
+            instance.delete()
 
 
 class MesocicloListCreateView(generics.ListCreateAPIView):

@@ -535,3 +535,173 @@ class MicrocicloApiTests(UsuarioAprovadoMixin, TestCase):
                 self.assertEqual(microciclo.mesociclo_id, self.mesociclo.id)
                 self.assertEqual(str(microciclo.data_termino), "2026-02-08")
                 self.assertEqual(sessao.microciclo_id, microciclo.id)
+
+
+class MacrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
+    """Testa a exclusão em cascata de macrociclo preservando a biblioteca."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_macrociclos = "/api/ciclos/macrociclos/"
+
+    def test_editor_exclui_macrociclo_em_cascata_preservando_biblioteca_e_outro_macro(
+        self,
+    ):
+        from apps.treinos.models import AtividadeBiblioteca, AtividadeSessao
+
+        macro_alvo = Macrociclo.objects.create(
+            nome="Temporada Alvo",
+            data_inicio="2026-01-01",
+            data_termino="2026-12-31",
+        )
+        meso_alvo = Mesociclo.objects.create(
+            macrociclo=macro_alvo,
+            nome="Meso Alvo",
+            data_inicio="2026-02-01",
+            data_termino="2026-03-31",
+        )
+        micro_alvo = Microciclo.objects.create(
+            mesociclo=meso_alvo,
+            nome="Micro Alvo",
+            data_inicio="2026-02-01",
+            data_termino="2026-02-07",
+        )
+        sessao_alvo = Sessao.objects.create(
+            microciclo=micro_alvo,
+            nome="Sessão Alvo",
+            data="2026-02-02",
+        )
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Rondo 4x2 Biblioteca",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            imagem_url="https://res.cloudinary.com/demo/image/upload/rondo.webp",
+            imagem_public_id="futboard/biblioteca/rondo",
+        )
+        atv_sessao_vinculada = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=20,
+            comportamentos=["MantPoss"],
+        )
+        atv_sessao_avulsa = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=None,
+            codigo="AV1",
+            nome="Atividade Avulsa",
+            tipologia="Situação",
+            tipo_ssp="Dirigido",
+            ordem=2,
+            tempo=15,
+        )
+
+        # Outro macrociclo que não deve ser afetado
+        macro_preservado = Macrociclo.objects.create(
+            nome="Temporada Preservada",
+            data_inicio="2027-01-01",
+            data_termino="2027-12-31",
+        )
+        meso_preservado = Mesociclo.objects.create(
+            macrociclo=macro_preservado,
+            nome="Meso Preservado",
+            data_inicio="2027-02-01",
+            data_termino="2027-02-28",
+        )
+        micro_preservado = Microciclo.objects.create(
+            mesociclo=meso_preservado,
+            nome="Micro Preservado",
+            data_inicio="2027-02-01",
+            data_termino="2027-02-07",
+        )
+        sessao_preservada = Sessao.objects.create(
+            microciclo=micro_preservado,
+            nome="Sessão Preservada",
+            data="2027-02-02",
+        )
+        atv_preservada = AtividadeSessao.objects.create(
+            sessao=sessao_preservada,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=30,
+        )
+
+        resp_del = self.client.delete(f"{self.url_macrociclos}{macro_alvo.id}/")
+        self.assertEqual(resp_del.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Toda a hierarquia do macrociclo alvo foi removida
+        self.assertFalse(Macrociclo.objects.filter(pk=macro_alvo.id).exists())
+        self.assertFalse(Mesociclo.objects.filter(pk=meso_alvo.id).exists())
+        self.assertFalse(Microciclo.objects.filter(pk=micro_alvo.id).exists())
+        self.assertFalse(Sessao.objects.filter(pk=sessao_alvo.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_sessao_vinculada.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_sessao_avulsa.id).exists())
+
+        # Atividade da biblioteca e outro macrociclo permanecem intactos
+        bib.refresh_from_db()
+        self.assertEqual(bib.nome, "Rondo 4x2 Biblioteca")
+        self.assertEqual(bib.imagem_public_id, "futboard/biblioteca/rondo")
+        self.assertTrue(Macrociclo.objects.filter(pk=macro_preservado.id).exists())
+        self.assertTrue(Mesociclo.objects.filter(pk=meso_preservado.id).exists())
+        self.assertTrue(Microciclo.objects.filter(pk=micro_preservado.id).exists())
+        self.assertTrue(Sessao.objects.filter(pk=sessao_preservada.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=atv_preservada.id).exists())
+
+        # Dashboard reflete imediatamente a remoção dos dados do macrociclo excluído
+        resp_ind = self.client.get(
+            f"/api/treinos/indicadores/?macrociclo={macro_alvo.id}"
+        )
+        self.assertEqual(resp_ind.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind.json()["minutos_totais_liquidos"], 0)
+        self.assertEqual(resp_ind.json()["numero_sessoes"], 0)
+
+        resp_ind_geral = self.client.get("/api/treinos/indicadores/")
+        self.assertEqual(resp_ind_geral.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind_geral.json()["minutos_totais_liquidos"], 30)
+        self.assertEqual(resp_ind_geral.json()["numero_sessoes"], 1)
+
+    def test_editor_exclui_macrociclo_vazio(self):
+        macro_vazio = Macrociclo.objects.create(
+            nome="Macro Vazio",
+            data_inicio="2026-05-01",
+            data_termino="2026-05-31",
+        )
+        resp = self.client.delete(f"{self.url_macrociclos}{macro_vazio.id}/")
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Macrociclo.objects.filter(pk=macro_vazio.id).exists())
+
+    def test_visualizador_recebe_403_ao_tentar_excluir_macrociclo(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.usuarios.models import PerfilAcesso
+
+        viewer = get_user_model().objects.create_user(username="viewer-macro")
+        PerfilAcesso.objects.create(
+            usuario=viewer,
+            nome_completo="Visualizador Macro",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+        macro = Macrociclo.objects.create(
+            nome="Macro Protegido",
+            data_inicio="2026-06-01",
+            data_termino="2026-06-30",
+        )
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = (
+            f"Bearer {AccessToken.for_user(viewer)}"
+        )
+        resp = self.client.delete(f"{self.url_macrociclos}{macro.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
+        self.assertTrue(Macrociclo.objects.filter(pk=macro.id).exists())

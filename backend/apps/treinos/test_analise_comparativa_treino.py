@@ -541,3 +541,49 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         )
         self.assertEqual(antigo.status_code, 200)
         self.assertEqual(antigo.json()["indicadores"]["minutos_filtrados"], 0)
+
+    def test_excluir_macrociclo_reflete_na_analise_comparativa_e_preserva_biblioteca(
+        self,
+    ):
+        from .models import AtividadeBiblioteca, AtividadeSessao
+
+        macro = Macrociclo.objects.create(
+            nome="Temporada Exclusao Macro",
+            data_inicio="2026-11-01",
+            data_termino="2026-11-30",
+        )
+        meso = self.criar_meso(macro, "Meso Exc Macro", "2026-11-01", "2026-11-30")
+        micro = self.criar_micro(meso, "Micro Exc Macro", "2026-11-01", "2026-11-07")
+        sessao = self.criar_sessao(micro, "Treino Exc Macro", "2026-11-02")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Rondo Macro Bib",
+            tipologia="RD",
+            tipo_ssp="Especial",
+        )
+        AtividadeSessao.objects.create(
+            sessao=sessao,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=25,
+        )
+
+        antes = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.json()["indicadores"]["minutos_totais_liquidos"], 25)
+
+        resp_del = self.client.delete(f"/api/ciclos/macrociclos/{macro.pk}/")
+        self.assertEqual(resp_del.status_code, 204)
+
+        depois = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(depois.status_code, 404)
+        self.assertTrue(AtividadeBiblioteca.objects.filter(pk=bib.pk).exists())
+
+        # Outro macrociclo continua intacto na análise comparativa
+        outra = self.client.get(self.url, {"macrociclo": self.outra_macro.pk})
+        self.assertEqual(outra.status_code, 200)
+        self.assertEqual(outra.json()["indicadores"]["minutos_totais_liquidos"], 60)
