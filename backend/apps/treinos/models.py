@@ -258,6 +258,36 @@ class ComportamentoTatico(models.Model):
                 )
             return resultado
 
+    def propagar_exclusao(self):
+        """Remove o princípio tático excluído da lista comportamentos das atividades."""
+        chave_alvo = self.nome_normalizado or normalizar_nome_comportamento(self.nome)
+        if not chave_alvo:
+            return
+
+        for modelo in (AtividadeBiblioteca, AtividadeSessao):
+            atualizar = []
+            for atividade in modelo.objects.all().only("id", "comportamentos"):
+                lista = atividade.comportamentos
+                if not isinstance(lista, list) or not lista:
+                    continue
+
+                nova_lista = [
+                    item
+                    for item in lista
+                    if normalizar_nome_comportamento(str(item or "")) != chave_alvo
+                ]
+                if nova_lista != lista:
+                    atividade.comportamentos = nova_lista
+                    atualizar.append(atividade)
+
+            if atualizar:
+                modelo.objects.bulk_update(atualizar, ["comportamentos"])
+
+    def delete(self, *args, **kwargs):
+        with transaction.atomic():
+            self.propagar_exclusao()
+            return super().delete(*args, **kwargs)
+
 
 def preparar_nome_atributo_tecnico(nome):
     if not isinstance(nome, str):
