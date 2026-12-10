@@ -231,3 +231,44 @@ test("403 de somente_visualizacao não encerra o acesso e notifica observadores"
   assert.equal(armazenamento.get(chave), tokens.refresh);
   assert.deepEqual(await autenticacao.verificarAutenticacao(), usuario);
 });
+
+test("login tem timeout estendido e faz retry automático quando servidor está acordando", async () => {
+  assert.ok(apiPublica.defaults.timeout >= 65000);
+  assert.ok(api.defaults.timeout >= 65000);
+  apiPublica.defaults.retryDelayMs = 0;
+
+  const autenticacao = await importarAutenticacao();
+  let tentativas = 0;
+  apiPublica.defaults.adapter = async (config) => {
+    tentativas += 1;
+    if (tentativas === 1) {
+      const erroRede = new AxiosError("timeout of 65000ms exceeded", "ECONNABORTED", config);
+      throw erroRede;
+    }
+    if (tentativas === 2) {
+      return responder(config, 503, {});
+    }
+    return responder(config, 200, { ...tokens, usuario });
+  };
+
+  const autenticado = await autenticacao.entrar({ email: "treinador@canaa.com.br", senha: "123" });
+  assert.equal(tentativas, 3);
+  assert.deepEqual(autenticado, usuario);
+  assert.equal(armazenamento.get(chave), tokens.refresh);
+});
+
+test("login não faz retry quando credenciais são rejeitadas (401)", async () => {
+  apiPublica.defaults.retryDelayMs = 0;
+  const autenticacao = await importarAutenticacao();
+  let tentativas = 0;
+  simularAPI(() => {
+    tentativas += 1;
+    return [401, { erro: "E-mail ou senha inválidos." }];
+  });
+
+  await assert.rejects(
+    autenticacao.entrar({ email: "treinador@canaa.com.br", senha: "errada" }),
+    { status: 401 },
+  );
+  assert.equal(tentativas, 1);
+});

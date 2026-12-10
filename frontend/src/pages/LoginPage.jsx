@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import AutenticacaoLayout from "../components/AutenticacaoLayout.jsx";
 import CampoAutenticacao from "../components/CampoAutenticacao.jsx";
 import { entrar, obterMensagemErro } from "../services/autenticacao.js";
 
 const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ATRASO_AVISO_CONEXAO_MS = 3000;
 
 export default function LoginPage({ aviso, onSelectNav, onAutenticado }) {
   const [email, setEmail] = useState("");
@@ -11,6 +12,16 @@ export default function LoginPage({ aviso, onSelectNav, onAutenticado }) {
   const [errosCampos, setErrosCampos] = useState({});
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [conectandoLento, setConectandoLento] = useState(false);
+  const timerConexaoRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerConexaoRef.current) {
+        window.clearTimeout(timerConexaoRef.current);
+      }
+    };
+  }, []);
 
   const alterarCampo = (campo, setter) => (valor) => {
     setter(valor);
@@ -32,12 +43,25 @@ export default function LoginPage({ aviso, onSelectNav, onAutenticado }) {
     if (Object.keys(novosErros).length > 0) return;
 
     setEnviando(true);
+    setConectandoLento(false);
+    if (timerConexaoRef.current) {
+      window.clearTimeout(timerConexaoRef.current);
+    }
+    timerConexaoRef.current = window.setTimeout(() => {
+      setConectandoLento(true);
+    }, ATRASO_AVISO_CONEXAO_MS);
+
     try {
       const usuario = await entrar({ email: email.trim().toLowerCase(), senha });
       onAutenticado(usuario);
     } catch (error) {
       setErro(obterMensagemErro(error, "Não foi possível fazer login."));
     } finally {
+      if (timerConexaoRef.current) {
+        window.clearTimeout(timerConexaoRef.current);
+        timerConexaoRef.current = null;
+      }
+      setConectandoLento(false);
       setEnviando(false);
     }
   };
@@ -89,12 +113,28 @@ export default function LoginPage({ aviso, onSelectNav, onAutenticado }) {
           erro={errosCampos.senha}
         />
 
+        {enviando && conectandoLento && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-[#C6E96B] bg-[#F5F2EA] px-3.5 py-2.5 text-xs font-medium text-[#10281E]"
+          >
+            Conectando ao servidor... Isso pode levar alguns instantes na primeira conexão.
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={enviando}
           className="fb-btn-primary inline-flex w-full items-center justify-center gap-2 px-5 py-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <span>{enviando ? "Entrando..." : "Entrar"}</span>
+          <span>
+            {enviando
+              ? conectandoLento
+                ? "Conectando ao servidor..."
+                : "Entrando..."
+              : "Entrar"}
+          </span>
         </button>
 
         <p className="text-center text-xs text-[#8A8D80]">
