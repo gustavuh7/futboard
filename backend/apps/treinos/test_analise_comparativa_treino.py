@@ -587,3 +587,91 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         outra = self.client.get(self.url, {"macrociclo": self.outra_macro.pk})
         self.assertEqual(outra.status_code, 200)
         self.assertEqual(outra.json()["indicadores"]["minutos_totais_liquidos"], 60)
+
+    def test_excluir_atividade_biblioteca_reflete_na_analise_comparativa(self):
+        from .models import AtividadeBiblioteca, AtividadeSessao
+
+        macro = Macrociclo.objects.create(
+            nome="Temporada Exclusao Bib",
+            data_inicio="2026-11-01",
+            data_termino="2026-11-30",
+        )
+        meso = self.criar_meso(macro, "Meso Exc", "2026-11-01", "2026-11-30")
+        micro = self.criar_micro(meso, "Micro Exc", "2026-11-01", "2026-11-07")
+        sessao = self.criar_sessao(micro, "Treino Exc", "2026-11-02")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Jogo Posicional Bib",
+            tipologia="JP",
+            tipo_ssp="Dirigido",
+        )
+        AtividadeSessao.objects.create(
+            sessao=sessao,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=40,
+        )
+        self.criar_atividade(sessao, 2, 20, "AV1", 10)
+
+        antes = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.json()["indicadores"]["minutos_totais_liquidos"], 60)
+        self.assertEqual(antes.json()["indicadores"]["numero_execucoes"], 2)
+
+        resp_del = self.client.delete(f"/api/treinos/biblioteca/{bib.pk}/")
+        self.assertEqual(resp_del.status_code, 204)
+
+        depois = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(depois.status_code, 200)
+        self.assertEqual(depois.json()["indicadores"]["minutos_totais_liquidos"], 20)
+        self.assertEqual(depois.json()["indicadores"]["numero_execucoes"], 1)
+        self.assertEqual(depois.json()["indicadores"]["atividades_distintas"], 1)
+
+    def test_excluir_principio_tatico_reflete_na_analise_comparativa(self):
+        from .models import ComportamentoTatico
+
+        comp = ComportamentoTatico.objects.create(nome="Saída Sustentada")
+        macro = Macrociclo.objects.create(
+            nome="Temporada Exclusao Comp",
+            data_inicio="2026-12-01",
+            data_termino="2026-12-31",
+        )
+        meso = self.criar_meso(macro, "Meso Exc Comp", "2026-12-01", "2026-12-31")
+        micro = self.criar_micro(meso, "Micro Exc Comp", "2026-12-01", "2026-12-07")
+        sessao = self.criar_sessao(micro, "Treino Exc Comp", "2026-12-02")
+
+        self.criar_atividade(
+            sessao,
+            1,
+            35,
+            "ATV1",
+            20,
+            principios=["Saída Sustentada"],
+        )
+
+        antes = self.client.get(
+            self.url,
+            {"macrociclo": macro.pk, "principio_tatico": "Saída Sustentada"},
+        )
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.json()["indicadores"]["minutos_filtrados"], 35)
+
+        resp_del = self.client.delete(f"/api/treinos/comportamentos/{comp.pk}/")
+        self.assertEqual(resp_del.status_code, 204)
+
+        depois_filtro = self.client.get(
+            self.url,
+            {"macrociclo": macro.pk, "principio_tatico": "Saída Sustentada"},
+        )
+        self.assertEqual(depois_filtro.status_code, 200)
+        self.assertEqual(depois_filtro.json()["indicadores"]["minutos_filtrados"], 0)
+
+        depois_geral = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(depois_geral.status_code, 200)
+        self.assertEqual(
+            depois_geral.json()["indicadores"]["minutos_totais_liquidos"], 35
+        )

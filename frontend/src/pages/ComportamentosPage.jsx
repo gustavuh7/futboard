@@ -14,6 +14,9 @@ export default function ComportamentosPage({ onSelectNav }) {
   // Controle do Modal de Cadastro (US10) e Edição (US11)
   const [modalOpen, setModalOpen] = useState(false);
   const [comportamentoEditando, setComportamentoEditando] = useState(null);
+  const [comportamentoExcluindo, setComportamentoExcluindo] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
   const [idsDestacados, setIdsDestacados] = useState([]);
   const [toastMsg, setToastMsg] = useState("");
 
@@ -39,6 +42,18 @@ export default function ComportamentosPage({ onSelectNav }) {
 
     carregarComportamentos();
   }, []);
+
+  useEffect(() => {
+    if (!comportamentoExcluindo) return undefined;
+    const aoPressionarTecla = (event) => {
+      if (event.key === "Escape" && !excluindo) {
+        setComportamentoExcluindo(null);
+        setErroExclusao("");
+      }
+    };
+    window.addEventListener("keydown", aoPressionarTecla);
+    return () => window.removeEventListener("keydown", aoPressionarTecla);
+  }, [comportamentoExcluindo, excluindo]);
 
   const ordenarPorNome = (lista) =>
     [...lista].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -128,6 +143,43 @@ export default function ComportamentosPage({ onSelectNav }) {
     }
 
     return falhas;
+  };
+
+  const abrirConfirmacaoExclusao = (comportamento) => {
+    setComportamentoExcluindo(comportamento);
+    setErroExclusao("");
+  };
+
+  const fecharConfirmacaoExclusao = () => {
+    if (excluindo) return;
+    setComportamentoExcluindo(null);
+    setErroExclusao("");
+  };
+
+  const confirmarExclusao = async () => {
+    if (!comportamentoExcluindo || excluindo) return;
+    try {
+      setExcluindo(true);
+      setErroExclusao("");
+      await api.delete(`/treinos/comportamentos/${comportamentoExcluindo.id}/`);
+      setComportamentos((prev) =>
+        prev.filter((item) => item.id !== comportamentoExcluindo.id),
+      );
+      setIdsDestacados((prev) =>
+        prev.filter((id) => id !== comportamentoExcluindo.id),
+      );
+      setComportamentoExcluindo(null);
+      dispararToast("Princípio tático excluído com sucesso.");
+    } catch (erro) {
+      const mensagem =
+        erro.response?.data?.erro ||
+        erro.response?.data?.detail ||
+        erro.message ||
+        "Não foi possível excluir o princípio tático.";
+      setErroExclusao(mensagem);
+    } finally {
+      setExcluindo(false);
+    }
   };
 
   return (
@@ -261,6 +313,9 @@ export default function ComportamentosPage({ onSelectNav }) {
                   comportamento={comportamento}
                   destacado={idsDestacados.includes(comportamento.id)}
                   onEditComportamento={podeEditar ? abrirModalEdicao : undefined}
+                  onDeleteComportamento={
+                    podeEditar ? abrirConfirmacaoExclusao : undefined
+                  }
                 />
               ))
             )}
@@ -306,6 +361,61 @@ export default function ComportamentosPage({ onSelectNav }) {
         onClose={fecharModal}
         onSave={salvarComportamento}
       />
+
+      {/* Pop-up de Confirmação de Exclusão */}
+      {comportamentoExcluindo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-excluir-comportamento-titulo"
+        >
+          <div
+            className="fixed inset-0 bg-[#10281E]/60 backdrop-blur-xs transition-opacity"
+            onClick={fecharConfirmacaoExclusao}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[#E4DFD2] bg-[#FFFFFF] p-6 shadow-2xl">
+            <h2
+              id="modal-excluir-comportamento-titulo"
+              className="font-display text-lg font-bold tracking-tight text-[#10281E]"
+            >
+              Tem certeza que deseja excluir?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#5B5F53]">
+              Ao excluir um princípio tático ele será removido das sessões que
+              foi associado.
+            </p>
+
+            {erroExclusao && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {erroExclusao}
+              </div>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={fecharConfirmacaoExclusao}
+                disabled={excluindo}
+                className="rounded-full border border-[#E4DFD2] bg-white px-4 py-2 text-xs font-medium text-[#10281E] transition hover:bg-[#F5F2EA] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusao}
+                disabled={excluindo}
+                className="rounded-full bg-red-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-70"
+              >
+                {excluindo ? "Excluindo..." : "Excluir"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
