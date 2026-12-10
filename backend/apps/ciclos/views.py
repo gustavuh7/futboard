@@ -67,8 +67,15 @@ class MicrocicloListCreateView(generics.ListCreateAPIView):
     serializer_class = MicrocicloSerializer
 
 
-class MicrocicloDetailView(generics.RetrieveUpdateAPIView):
-    """Consulta e permite editar um microciclo existente."""
+class MicrocicloDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Consulta, edita e exclui em cascata um microciclo existente."""
 
     queryset = Microciclo.objects.select_related("mesociclo__macrociclo").all()
     serializer_class = MicrocicloSerializer
+
+    def perform_destroy(self, instance):
+        """Exclui de baixo para cima preservando mesociclo, macrociclo e biblioteca."""
+        with transaction.atomic():
+            AtividadeSessao.objects.filter(sessao__microciclo=instance).delete()
+            Sessao.objects.filter(microciclo=instance).delete()
+            instance.delete()

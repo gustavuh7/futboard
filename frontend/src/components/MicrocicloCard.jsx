@@ -28,7 +28,11 @@ function formatarDataExibicao(isoDate) {
   return `${partes[2]}/${partes[1]}/${partes[0]}`;
 }
 
-export default function MicrocicloCard({ microciclo, onEditMicrociclo }) {
+export default function MicrocicloCard({
+  microciclo,
+  onEditMicrociclo,
+  onDeleteMicrociclo,
+}) {
   const estiloStatus =
     STATUS_STYLES[microciclo.status] || STATUS_STYLES.planejado;
 
@@ -72,33 +76,60 @@ export default function MicrocicloCard({ microciclo, onEditMicrociclo }) {
             </h2>
           </div>
 
-          {onEditMicrociclo && (
+          {(onEditMicrociclo || onDeleteMicrociclo) && (
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => onEditMicrociclo(microciclo)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DFD2] bg-white px-4 py-2 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
-              >
-                <svg
-                  className="h-3.5 w-3.5 text-[#0E3A29]"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
+              {onEditMicrociclo && (
+                <button
+                  type="button"
+                  onClick={() => onEditMicrociclo(microciclo)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E4DFD2] bg-white px-4 py-2 text-xs font-medium text-[#10281E] transition hover:border-[#0E3A29] hover:bg-[#F5F2EA]"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
-                  />
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
-                  />
-                </svg>
-                <span>Editar</span>
-              </button>
+                  <svg
+                    className="h-3.5 w-3.5 text-[#0E3A29]"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                    />
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                    />
+                  </svg>
+                  <span>Editar</span>
+                </button>
+              )}
+
+              {onDeleteMicrociclo && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteMicrociclo(microciclo)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4DFD2] bg-white text-[#8A8D80] transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+                  aria-label="Excluir microciclo"
+                  title="Excluir microciclo"
+                >
+                  <svg
+                    className="h-3.5 w-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                    />
+                  </svg>
+                </button>
+              )}
             </div>
           )}
         </div>
