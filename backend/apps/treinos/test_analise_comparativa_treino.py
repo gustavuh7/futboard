@@ -675,3 +675,53 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(
             depois_geral.json()["indicadores"]["minutos_totais_liquidos"], 35
         )
+
+    def test_excluir_mesociclo_reflete_na_analise_comparativa_e_preserva_macro_e_biblioteca(
+        self,
+    ):
+        from .models import AtividadeBiblioteca, AtividadeSessao
+
+        macro = Macrociclo.objects.create(
+            nome="Temporada Exclusao Meso",
+            data_inicio="2026-10-01",
+            data_termino="2026-11-30",
+        )
+        meso_alvo = self.criar_meso(macro, "Meso Alvo", "2026-10-01", "2026-10-31")
+        meso_mantido = self.criar_meso(macro, "Meso Mantido", "2026-11-01", "2026-11-30")
+        micro_alvo = self.criar_micro(meso_alvo, "Micro Alvo", "2026-10-01", "2026-10-07")
+        micro_mantido = self.criar_micro(
+            meso_mantido, "Micro Mantido", "2026-11-01", "2026-11-07"
+        )
+        sessao_alvo = self.criar_sessao(micro_alvo, "Treino Alvo", "2026-10-02")
+        sessao_mantida = self.criar_sessao(micro_mantido, "Treino Mantido", "2026-11-02")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Rondo Meso Bib",
+            tipologia="RD",
+            tipo_ssp="Especial",
+        )
+        AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=40,
+        )
+        self.criar_atividade(sessao_mantida, 1, 20, "AV1", 10)
+
+        antes = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.json()["indicadores"]["minutos_totais_liquidos"], 60)
+
+        resp_del = self.client.delete(f"/api/ciclos/mesociclos/{meso_alvo.pk}/")
+        self.assertEqual(resp_del.status_code, 204)
+
+        depois = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(depois.status_code, 200)
+        self.assertEqual(depois.json()["indicadores"]["minutos_totais_liquidos"], 20)
+        self.assertEqual(depois.json()["indicadores"]["numero_sessoes"], 1)
+        self.assertTrue(Macrociclo.objects.filter(pk=macro.pk).exists())
+        self.assertTrue(AtividadeBiblioteca.objects.filter(pk=bib.pk).exists())
