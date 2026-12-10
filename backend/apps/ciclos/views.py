@@ -32,9 +32,7 @@ class MacrocicloDetailView(generics.RetrieveUpdateDestroyAPIView):
             AtividadeSessao.objects.filter(
                 sessao__microciclo__mesociclo__macrociclo=instance
             ).delete()
-            Sessao.objects.filter(
-                microciclo__mesociclo__macrociclo=instance
-            ).delete()
+            Sessao.objects.filter(microciclo__mesociclo__macrociclo=instance).delete()
             Microciclo.objects.filter(mesociclo__macrociclo=instance).delete()
             Mesociclo.objects.filter(macrociclo=instance).delete()
             instance.delete()

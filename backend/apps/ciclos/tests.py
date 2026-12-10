@@ -656,16 +656,14 @@ class MacrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
         self.assertTrue(AtividadeSessao.objects.filter(pk=atv_preservada.id).exists())
 
         # Dashboard reflete imediatamente a remoção dos dados do macrociclo excluído
-        resp_ind = self.client.get(
-            f"/api/treinos/indicadores/?macrociclo={macro_alvo.id}"
-        )
+        resp_ind = self.client.get(f"/api/treinos/indicadores/?macrociclo={macro_alvo.id}")
         self.assertEqual(resp_ind.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind.json()["minutos_totais_liquidos"], 0)
+        self.assertEqual(resp_ind.json()["minutos_totais"], 0)
         self.assertEqual(resp_ind.json()["numero_sessoes"], 0)
 
         resp_ind_geral = self.client.get("/api/treinos/indicadores/")
         self.assertEqual(resp_ind_geral.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind_geral.json()["minutos_totais_liquidos"], 30)
+        self.assertEqual(resp_ind_geral.json()["minutos_totais"], 30)
         self.assertEqual(resp_ind_geral.json()["numero_sessoes"], 1)
 
     def test_editor_exclui_macrociclo_vazio(self):
@@ -697,9 +695,7 @@ class MacrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
             data_termino="2026-06-30",
         )
 
-        self.client.defaults["HTTP_AUTHORIZATION"] = (
-            f"Bearer {AccessToken.for_user(viewer)}"
-        )
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {AccessToken.for_user(viewer)}"
         resp = self.client.delete(f"{self.url_macrociclos}{macro.id}/")
 
         self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
