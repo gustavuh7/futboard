@@ -4314,7 +4314,7 @@ class AtividadeBibliotecaExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
             f"/api/treinos/indicadores/?macrociclo={self.macro.id}"
         )
         self.assertEqual(resp_ind_antes.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind_antes.json()["minutos_totais_liquidos"], 90)
+        self.assertEqual(resp_ind_antes.json()["minutos_totais"], 90)
         self.assertEqual(resp_ind_antes.json()["numero_execucoes"], 4)
 
         resp_del = self.client.delete(f"{self.url_biblioteca}{bib_alvo.id}/")
@@ -4335,7 +4335,7 @@ class AtividadeBibliotecaExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
             f"/api/treinos/indicadores/?macrociclo={self.macro.id}"
         )
         self.assertEqual(resp_ind_depois.status_code, status.HTTP_200_OK)
-        self.assertEqual(resp_ind_depois.json()["minutos_totais_liquidos"], 45)
+        self.assertEqual(resp_ind_depois.json()["minutos_totais"], 45)
         self.assertEqual(resp_ind_depois.json()["numero_execucoes"], 2)
         self.assertEqual(resp_ind_depois.json()["atividades_distintas"], 2)
 
