@@ -1,13 +1,14 @@
 """Modelos de sessões e treinos."""
 
 import hashlib
+import math
 import re
 import unicodedata
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 
 from apps.ciclos.models import Microciclo
 
@@ -40,6 +41,41 @@ FASES_JOGO_VALIDAS = (
     "Finalização",
     "Bola Parada",
 )
+
+MAX_DIMENSAO_CAMPO_METROS = 500.0
+MAX_NUMERO_JOGADORES = 200
+MAX_ORDEM_ATIVIDADE = 500
+MAX_TEMPO_ATIVIDADE_MINUTOS = 600
+
+
+def validar_medidas_espaco(comprimento, largura, numero_jogadores):
+    """Valida limites positivos e finitos de dimensões e jogadores (previne overflow/Infinity)."""
+    erros = {}
+    if comprimento is not None:
+        if not math.isfinite(comprimento) or comprimento <= 0:
+            erros["comprimento"] = "O comprimento deve ser maior que zero."
+        elif comprimento > MAX_DIMENSAO_CAMPO_METROS:
+            erros["comprimento"] = (
+                f"O comprimento não pode exceder {int(MAX_DIMENSAO_CAMPO_METROS)} metros."
+            )
+
+    if largura is not None:
+        if not math.isfinite(largura) or largura <= 0:
+            erros["largura"] = "A largura deve ser maior que zero."
+        elif largura > MAX_DIMENSAO_CAMPO_METROS:
+            erros["largura"] = (
+                f"A largura não pode exceder {int(MAX_DIMENSAO_CAMPO_METROS)} metros."
+            )
+
+    if numero_jogadores is not None:
+        if numero_jogadores <= 0:
+            erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
+        elif numero_jogadores > MAX_NUMERO_JOGADORES:
+            erros["numero_jogadores"] = (
+                f"O número de jogadores não pode exceder {MAX_NUMERO_JOGADORES}."
+            )
+
+    return erros
 
 
 class Sessao(models.Model):
@@ -531,9 +567,21 @@ class AtividadeBiblioteca(models.Model):
         blank=True,
         default="",
     )
-    comprimento = models.FloatField(null=True, blank=True)
-    largura = models.FloatField(null=True, blank=True)
-    numero_jogadores = models.PositiveIntegerField(null=True, blank=True)
+    comprimento = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_DIMENSAO_CAMPO_METROS)],
+    )
+    largura = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_DIMENSAO_CAMPO_METROS)],
+    )
+    numero_jogadores = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_NUMERO_JOGADORES)],
+    )
     area_por_jogador = models.FloatField(null=True, blank=True, editable=False)
     dimensao_espaco = models.CharField(
         max_length=20,
@@ -574,6 +622,23 @@ class AtividadeBiblioteca(models.Model):
         ordering = ["id"]
         verbose_name = "atividade da biblioteca"
         verbose_name_plural = "atividades da biblioteca"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(comprimento__isnull=True)
+                | (Q(comprimento__gt=0) & Q(comprimento__lte=MAX_DIMENSAO_CAMPO_METROS)),
+                name="ck_atividade_bib_comprimento_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(largura__isnull=True)
+                | (Q(largura__gt=0) & Q(largura__lte=MAX_DIMENSAO_CAMPO_METROS)),
+                name="ck_atividade_bib_largura_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(numero_jogadores__isnull=True)
+                | (Q(numero_jogadores__gte=1) & Q(numero_jogadores__lte=MAX_NUMERO_JOGADORES)),
+                name="ck_atividade_bib_jogadores_valido",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.codigo} - {self.atividade_ssp}"
@@ -640,24 +705,17 @@ class AtividadeBiblioteca(models.Model):
                     "largura e número de jogadores."
                 )
             else:
-                if self.comprimento is not None and self.comprimento <= 0:
-                    erros["comprimento"] = "O comprimento deve ser maior que zero."
-                if self.largura is not None and self.largura <= 0:
-                    erros["largura"] = "A largura deve ser maior que zero."
-                if self.numero_jogadores is not None and self.numero_jogadores <= 0:
-                    erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
+                erros.update(
+                    validar_medidas_espaco(
+                        self.comprimento, self.largura, self.numero_jogadores
+                    )
+                )
 
                 if not erros:
                     if todos_preenchidos:
-                        self.area_por_jogador = (
-                            self.comprimento * self.largura
-                        ) / self.numero_jogadores
-                        if self.area_por_jogador <= 100:
-                            self.dimensao_espaco = "Pequeno"
-                        elif self.area_por_jogador <= 200:
-                            self.dimensao_espaco = "Médio"
-                        else:
-                            self.dimensao_espaco = "Grande"
+                        self.area_por_jogador, self.dimensao_espaco = calcular_area_e_dimensao(
+                            self.comprimento, self.largura, self.numero_jogadores
+                        )
                     else:
                         self.area_por_jogador = None
                         self.dimensao_espaco = "Não Definido"
@@ -700,7 +758,11 @@ class AtividadeBiblioteca(models.Model):
 
 def calcular_area_e_dimensao(comprimento, largura, numero_jogadores):
     """RN01 e RN02: devolve (area_por_jogador, dimensao_espaco)."""
+    if not (math.isfinite(comprimento) and math.isfinite(largura)) or numero_jogadores <= 0:
+        raise ValidationError("Informe medidas finitas e número de jogadores válido.")
     area = (comprimento * largura) / numero_jogadores
+    if not math.isfinite(area):
+        raise ValidationError("A área calculada excede o limite numérico suportado.")
     if area <= 100:
         return area, "Pequeno"
     if area <= 200:
@@ -727,7 +789,7 @@ class AtividadeSessao(models.Model):
     # US23: de qual atividade da biblioteca esta cópia veio (vazio se foi criada direto na sessão).
     atividade_biblioteca = models.ForeignKey(
         AtividadeBiblioteca,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name="usos_em_sessoes",
@@ -742,12 +804,28 @@ class AtividadeSessao(models.Model):
     )
 
     # RN03: mesma ordem dentro da sessão = atividades simultâneas.
-    ordem = models.PositiveIntegerField(validators=[MinValueValidator(1)])
-    tempo = models.PositiveIntegerField(validators=[MinValueValidator(1)])  # minutos
+    ordem = models.PositiveIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_ORDEM_ATIVIDADE)]
+    )
+    tempo = models.PositiveIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(MAX_TEMPO_ATIVIDADE_MINUTOS)]
+    )  # minutos
 
-    comprimento = models.FloatField(null=True, blank=True)
-    largura = models.FloatField(null=True, blank=True)
-    numero_jogadores = models.PositiveIntegerField(null=True, blank=True)
+    comprimento = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_DIMENSAO_CAMPO_METROS)],
+    )
+    largura = models.FloatField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_DIMENSAO_CAMPO_METROS)],
+    )
+    numero_jogadores = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MaxValueValidator(MAX_NUMERO_JOGADORES)],
+    )
     # Calculados pelo sistema (RN01 e RN02): o usuário não digita.
     area_por_jogador = models.FloatField(null=True, blank=True, editable=False)
     dimensao_espaco = models.CharField(
@@ -787,6 +865,31 @@ class AtividadeSessao(models.Model):
         ordering = ["sessao", "ordem", "id"]
         verbose_name = "atividade da sessão"
         verbose_name_plural = "atividades da sessão"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(comprimento__isnull=True)
+                | (Q(comprimento__gt=0) & Q(comprimento__lte=MAX_DIMENSAO_CAMPO_METROS)),
+                name="ck_atividade_sessao_comprimento_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(largura__isnull=True)
+                | (Q(largura__gt=0) & Q(largura__lte=MAX_DIMENSAO_CAMPO_METROS)),
+                name="ck_atividade_sessao_largura_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(numero_jogadores__isnull=True)
+                | (Q(numero_jogadores__gte=1) & Q(numero_jogadores__lte=MAX_NUMERO_JOGADORES)),
+                name="ck_atividade_sessao_jogadores_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(ordem__gte=1) & Q(ordem__lte=MAX_ORDEM_ATIVIDADE),
+                name="ck_atividade_sessao_ordem_valido",
+            ),
+            models.CheckConstraint(
+                condition=Q(tempo__gte=1) & Q(tempo__lte=MAX_TEMPO_ATIVIDADE_MINUTOS),
+                name="ck_atividade_sessao_tempo_valido",
+            ),
+        ]
 
     def __str__(self):
         return f"Sessão {self.sessao_id} - ordem {self.ordem} - {self.nome}"
@@ -833,12 +936,11 @@ class AtividadeSessao(models.Model):
                     "largura e número de jogadores."
                 )
             else:
-                if self.comprimento is not None and self.comprimento <= 0:
-                    erros["comprimento"] = "O comprimento deve ser maior que zero."
-                if self.largura is not None and self.largura <= 0:
-                    erros["largura"] = "A largura deve ser maior que zero."
-                if self.numero_jogadores is not None and self.numero_jogadores <= 0:
-                    erros["numero_jogadores"] = "O número de jogadores deve ser maior que zero."
+                erros.update(
+                    validar_medidas_espaco(
+                        self.comprimento, self.largura, self.numero_jogadores
+                    )
+                )
                 if not erros:
                     if todos_preenchidos:
                         self.area_por_jogador, self.dimensao_espaco = calcular_area_e_dimensao(
