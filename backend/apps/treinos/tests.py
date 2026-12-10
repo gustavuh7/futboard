@@ -4219,3 +4219,201 @@ class AtividadeDescricaoAPITests(UsuarioAprovadoMixin, APITestCase):
         )
         with self.assertRaises(ValidationError):
             atv.full_clean()
+
+
+class AtividadeBibliotecaExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
+    """Testa a exclusão em cascata de atividades da biblioteca e reflexo no Dashboard."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_biblioteca = "/api/treinos/biblioteca/"
+        self.macro = Macrociclo.objects.create(
+            nome="2026",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 12, 31),
+        )
+        self.me1 = Mesociclo.objects.create(
+            macrociclo=self.macro,
+            nome="ME1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 30),
+        )
+        self.mc1 = Microciclo.objects.create(
+            mesociclo=self.me1,
+            nome="MC1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 7),
+        )
+        self.sessao1 = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="S01",
+            data=date(2026, 9, 1),
+        )
+        self.sessao2 = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="S02",
+            data=date(2026, 9, 2),
+        )
+
+    def test_editor_exclui_atividade_biblioteca_remove_usos_em_sessoes_e_reflete_dashboard(
+        self,
+    ):
+        bib_alvo = AtividadeBiblioteca.objects.create(
+            nome="Rondo 4x2",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+        )
+        bib_outra = AtividadeBiblioteca.objects.create(
+            nome="Posse 6x6",
+            tipologia="Jogo Posicional",
+            tipo_ssp="Dirigido",
+        )
+
+        uso_s1 = AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            atividade_biblioteca=bib_alvo,
+            codigo=bib_alvo.codigo,
+            nome=bib_alvo.nome,
+            tipologia=bib_alvo.tipologia,
+            tipo_ssp=bib_alvo.tipo_ssp,
+            ordem=1,
+            tempo=20,
+        )
+        uso_s2 = AtividadeSessao.objects.create(
+            sessao=self.sessao2,
+            atividade_biblioteca=bib_alvo,
+            codigo=bib_alvo.codigo,
+            nome=bib_alvo.nome,
+            tipologia=bib_alvo.tipologia,
+            tipo_ssp=bib_alvo.tipo_ssp,
+            ordem=1,
+            tempo=25,
+        )
+        uso_outra = AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            atividade_biblioteca=bib_outra,
+            codigo=bib_outra.codigo,
+            nome=bib_outra.nome,
+            tipologia=bib_outra.tipologia,
+            tipo_ssp=bib_outra.tipo_ssp,
+            ordem=2,
+            tempo=30,
+        )
+        uso_avulsa = AtividadeSessao.objects.create(
+            sessao=self.sessao2,
+            atividade_biblioteca=None,
+            codigo="AV1",
+            nome="Finalização Avulsa",
+            tipologia="Situação",
+            tipo_ssp="Dirigido",
+            ordem=2,
+            tempo=15,
+        )
+
+        resp_ind_antes = self.client.get(
+            f"/api/treinos/indicadores/?macrociclo={self.macro.id}"
+        )
+        self.assertEqual(resp_ind_antes.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind_antes.json()["minutos_totais_liquidos"], 90)
+        self.assertEqual(resp_ind_antes.json()["numero_execucoes"], 4)
+
+        resp_del = self.client.delete(f"{self.url_biblioteca}{bib_alvo.id}/")
+        self.assertEqual(resp_del.status_code, status.HTTP_204_NO_CONTENT)
+
+        self.assertFalse(AtividadeBiblioteca.objects.filter(pk=bib_alvo.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=uso_s1.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=uso_s2.id).exists())
+
+        # Sessões, outras atividades vinculadas e atividades avulsas permanecem intactas
+        self.assertTrue(Sessao.objects.filter(pk=self.sessao1.id).exists())
+        self.assertTrue(Sessao.objects.filter(pk=self.sessao2.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=uso_outra.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=uso_avulsa.id).exists())
+
+        # Dashboard reflete imediatamente a remoção
+        resp_ind_depois = self.client.get(
+            f"/api/treinos/indicadores/?macrociclo={self.macro.id}"
+        )
+        self.assertEqual(resp_ind_depois.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind_depois.json()["minutos_totais_liquidos"], 45)
+        self.assertEqual(resp_ind_depois.json()["numero_execucoes"], 2)
+        self.assertEqual(resp_ind_depois.json()["atividades_distintas"], 2)
+
+        resp_atividades = self.client.get(
+            f"/api/treinos/atividades-treino/?macrociclo={self.macro.id}"
+        )
+        self.assertEqual(resp_atividades.status_code, status.HTTP_200_OK)
+        nomes = [item["nome"] for item in resp_atividades.json()["atividades"]]
+        self.assertNotIn("Rondo 4x2", nomes)
+        self.assertIn("Posse 6x6", nomes)
+        self.assertIn("Finalização Avulsa", nomes)
+
+    @patch("apps.treinos.views.remover_imagem_cloudinary")
+    def test_exclusao_biblioteca_com_imagem_aciona_remocao_cloudinary(
+        self, mock_remover
+    ):
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Atividade com Imagem",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            imagem_url="https://res.cloudinary.com/demo/image/upload/teste123.webp",
+            imagem_public_id="futboard/biblioteca/teste123",
+        )
+
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.delete(f"{self.url_biblioteca}{bib.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        mock_remover.assert_called_once_with("futboard/biblioteca/teste123")
+
+        # Falha externa no Cloudinary não impede a exclusão
+        bib_erro = AtividadeBiblioteca.objects.create(
+            nome="Atividade Erro Cloudinary",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            imagem_url="https://res.cloudinary.com/demo/image/upload/erro.webp",
+            imagem_public_id="futboard/biblioteca/erro",
+        )
+        mock_remover.side_effect = RuntimeError("Cloudinary indisponível")
+        with self.captureOnCommitCallbacks(execute=True):
+            resp_erro = self.client.delete(f"{self.url_biblioteca}{bib_erro.id}/")
+
+        self.assertEqual(resp_erro.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(AtividadeBiblioteca.objects.filter(pk=bib_erro.id).exists())
+
+    def test_visualizador_recebe_403_ao_tentar_excluir_atividade_biblioteca(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.usuarios.models import PerfilAcesso
+
+        viewer = get_user_model().objects.create_user(username="viewer-bib")
+        PerfilAcesso.objects.create(
+            usuario=viewer,
+            nome_completo="Visualizador Biblioteca",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Atividade Protegida",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+        )
+        uso = AtividadeSessao.objects.create(
+            sessao=self.sessao1,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=15,
+        )
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {AccessToken.for_user(viewer)}"
+        resp = self.client.delete(f"{self.url_biblioteca}{bib.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
+        self.assertTrue(AtividadeBiblioteca.objects.filter(pk=bib.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=uso.id).exists())

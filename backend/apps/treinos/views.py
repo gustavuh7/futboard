@@ -1,8 +1,10 @@
 """Views da API de sessões e biblioteca de treinos."""
 
+import logging
 from datetime import date
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -365,11 +367,37 @@ class AtividadeSessaoDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = AtividadeSessaoSerializer
 
 
-class AtividadeBibliotecaDetailView(generics.RetrieveUpdateAPIView):
-    """US20: Consulta e permite editar uma atividade cadastrada na biblioteca."""
+logger = logging.getLogger(__name__)
+
+
+def _remover_imagem_apos_exclusao(public_id):
+    """Remove a imagem no Cloudinary após commit, ignorando falhas externas."""
+    try:
+        remover_imagem_cloudinary(public_id)
+    except Exception as erro:
+        logger.warning(
+            "Falha ao remover imagem %s no Cloudinary após exclusão: %s",
+            public_id,
+            erro,
+        )
+
+
+class AtividadeBibliotecaDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """US20: Consulta, edita e exclui uma atividade cadastrada na biblioteca."""
 
     queryset = AtividadeBiblioteca.objects.all()
     serializer_class = AtividadeBibliotecaSerializer
+
+    def perform_destroy(self, instance):
+        imagem_public_id = instance.imagem_public_id
+        with transaction.atomic():
+            if imagem_public_id:
+                instance.imagem_public_id = ""
+            instance.delete()
+            if imagem_public_id:
+                transaction.on_commit(
+                    lambda: _remover_imagem_apos_exclusao(imagem_public_id)
+                )
 
 
 class AtividadeBibliotecaImagemView(APIView):

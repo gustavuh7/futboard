@@ -541,3 +541,46 @@ class AnaliseComparativaTreinoApiTests(UsuarioAprovadoMixin, APITestCase):
         )
         self.assertEqual(antigo.status_code, 200)
         self.assertEqual(antigo.json()["indicadores"]["minutos_filtrados"], 0)
+
+    def test_excluir_atividade_biblioteca_reflete_na_analise_comparativa(self):
+        from .models import AtividadeBiblioteca, AtividadeSessao
+
+        macro = Macrociclo.objects.create(
+            nome="Temporada Exclusao Bib",
+            data_inicio="2026-11-01",
+            data_termino="2026-11-30",
+        )
+        meso = self.criar_meso(macro, "Meso Exc", "2026-11-01", "2026-11-30")
+        micro = self.criar_micro(meso, "Micro Exc", "2026-11-01", "2026-11-07")
+        sessao = self.criar_sessao(micro, "Treino Exc", "2026-11-02")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Jogo Posicional Bib",
+            tipologia="JP",
+            tipo_ssp="Dirigido",
+        )
+        AtividadeSessao.objects.create(
+            sessao=sessao,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=40,
+        )
+        self.criar_atividade(sessao, 2, 20, "AV1", 10)
+
+        antes = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(antes.status_code, 200)
+        self.assertEqual(antes.json()["indicadores"]["minutos_totais_liquidos"], 60)
+        self.assertEqual(antes.json()["indicadores"]["numero_execucoes"], 2)
+
+        resp_del = self.client.delete(f"/api/treinos/biblioteca/{bib.pk}/")
+        self.assertEqual(resp_del.status_code, 204)
+
+        depois = self.client.get(self.url, {"macrociclo": macro.pk})
+        self.assertEqual(depois.status_code, 200)
+        self.assertEqual(depois.json()["indicadores"]["minutos_totais_liquidos"], 20)
+        self.assertEqual(depois.json()["indicadores"]["numero_execucoes"], 1)
+        self.assertEqual(depois.json()["indicadores"]["atividades_distintas"], 1)

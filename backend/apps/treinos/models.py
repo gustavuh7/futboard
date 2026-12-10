@@ -789,7 +789,7 @@ class AtividadeSessao(models.Model):
     # US23: de qual atividade da biblioteca esta cópia veio (vazio se foi criada direto na sessão).
     atividade_biblioteca = models.ForeignKey(
         AtividadeBiblioteca,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name="usos_em_sessoes",

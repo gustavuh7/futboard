@@ -15,6 +15,9 @@ export default function BibliotecaPage({ onSelectNav }) {
   // Controle do Modal de Cadastro (US19)
   const [modalOpen, setModalOpen] = useState(false);
   const [atividadeEditando, setAtividadeEditando] = useState(null);
+  const [atividadeExcluindo, setAtividadeExcluindo] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
   const [toastMsg, setToastMsg] = useState("");
 
   const dispararToast = (mensagem) => {
@@ -42,6 +45,18 @@ export default function BibliotecaPage({ onSelectNav }) {
 
     carregarAtividades();
   }, []);
+
+  useEffect(() => {
+    if (!atividadeExcluindo) return undefined;
+    const aoPressionarTecla = (event) => {
+      if (event.key === "Escape" && !excluindo) {
+        setAtividadeExcluindo(null);
+        setErroExclusao("");
+      }
+    };
+    window.addEventListener("keydown", aoPressionarTecla);
+    return () => window.removeEventListener("keydown", aoPressionarTecla);
+  }, [atividadeExcluindo, excluindo]);
 
   const abrirModalCadastro = () => {
     setAtividadeEditando(null);
@@ -204,6 +219,41 @@ export default function BibliotecaPage({ onSelectNav }) {
     }
   };
 
+  const abrirConfirmacaoExclusao = (atividade) => {
+    setAtividadeExcluindo(atividade);
+    setErroExclusao("");
+  };
+
+  const fecharConfirmacaoExclusao = () => {
+    if (excluindo) return;
+    setAtividadeExcluindo(null);
+    setErroExclusao("");
+  };
+
+  const confirmarExclusao = async () => {
+    if (!atividadeExcluindo || excluindo) return;
+    try {
+      setExcluindo(true);
+      setErroExclusao("");
+      await api.delete(`/treinos/biblioteca/${atividadeExcluindo.id}/`);
+      setAtividades((prev) =>
+        prev.filter((item) => item.id !== atividadeExcluindo.id),
+      );
+      setAtividadeExcluindo(null);
+      dispararToast("Atividade excluída com sucesso!");
+    } catch (erro) {
+      const dadosErro = erro.response?.data;
+      const mensagem =
+        dadosErro?.erro ||
+        dadosErro?.detail ||
+        erro.message ||
+        "Não foi possível excluir a atividade.";
+      setErroExclusao(mensagem);
+    } finally {
+      setExcluindo(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F2EA] text-[#10281E] lg:flex-row">
       {/* Menu Lateral */}
@@ -361,6 +411,7 @@ export default function BibliotecaPage({ onSelectNav }) {
                     atividade={atv}
                     onEdit={podeEditar ? abrirModalEdicao : undefined}
                     onView={!podeEditar ? abrirModalEdicao : undefined}
+                    onDelete={podeEditar ? abrirConfirmacaoExclusao : undefined}
                   />
                 ))}
               </section>
@@ -404,6 +455,61 @@ export default function BibliotecaPage({ onSelectNav }) {
           onClose={fecharModal}
           onSave={salvarAtividade}
         />
+      )}
+
+      {/* Pop-up de Confirmação de Exclusão */}
+      {atividadeExcluindo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-excluir-atividade-titulo"
+        >
+          <div
+            className="fixed inset-0 bg-[#10281E]/60 backdrop-blur-xs transition-opacity"
+            onClick={fecharConfirmacaoExclusao}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[#E4DFD2] bg-[#FFFFFF] p-6 shadow-2xl">
+            <h2
+              id="modal-excluir-atividade-titulo"
+              className="font-display text-lg font-bold tracking-tight text-[#10281E]"
+            >
+              Tem certeza que deseja excluir a atividade?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#5B5F53]">
+              Ao excluir a atividade da biblioteca ela será removida das sessões
+              que foi associada.
+            </p>
+
+            {erroExclusao && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {erroExclusao}
+              </div>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={fecharConfirmacaoExclusao}
+                disabled={excluindo}
+                className="rounded-full border border-[#E4DFD2] bg-white px-4 py-2 text-xs font-medium text-[#10281E] transition hover:bg-[#F5F2EA] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusao}
+                disabled={excluindo}
+                className="rounded-full bg-red-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-70"
+              >
+                {excluindo ? "Excluindo..." : "Excluir"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
