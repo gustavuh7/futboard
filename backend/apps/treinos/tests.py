@@ -4417,3 +4417,125 @@ class AtividadeBibliotecaExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
         self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
         self.assertTrue(AtividadeBiblioteca.objects.filter(pk=bib.id).exists())
         self.assertTrue(AtividadeSessao.objects.filter(pk=uso.id).exists())
+
+
+class ComportamentoTaticoExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
+    """Testa a exclusão de princípios táticos e propagação para biblioteca, sessões e Dashboard."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_comportamentos = "/api/treinos/comportamentos/"
+        self.macro = Macrociclo.objects.create(
+            nome="2026",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 12, 31),
+        )
+        self.me1 = Mesociclo.objects.create(
+            macrociclo=self.macro,
+            nome="ME1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 30),
+        )
+        self.mc1 = Microciclo.objects.create(
+            mesociclo=self.me1,
+            nome="MC1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 7),
+        )
+        self.sessao = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="S01",
+            data=date(2026, 9, 1),
+        )
+
+    def test_editor_exclui_principio_tatico_remove_de_biblioteca_sessoes_e_dashboard(
+        self,
+    ):
+        comp_alvo = ComportamentoTatico.objects.create(nome="Pressão Coordenada")
+        ComportamentoTatico.objects.create(nome="Cobertura")
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Jogo de Pressão",
+            tipologia="Jogo Posicional",
+            tipo_ssp="Dirigido",
+            comportamentos=["Pressão Coordenada", "Cobertura"],
+        )
+        uso_vinculada = AtividadeSessao.objects.create(
+            sessao=self.sessao,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=25,
+            comportamentos=["pressao coordenada", "Cobertura"],
+        )
+        uso_avulsa = AtividadeSessao.objects.create(
+            sessao=self.sessao,
+            atividade_biblioteca=None,
+            codigo="AV1",
+            nome="Pressão Avulsa",
+            tipologia="Situação",
+            tipo_ssp="Especial",
+            ordem=2,
+            tempo=15,
+            comportamentos=["PRESSÃO COORDENADA"],
+        )
+
+        resp_del = self.client.delete(f"{self.url_comportamentos}{comp_alvo.id}/")
+        self.assertEqual(resp_del.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ComportamentoTatico.objects.filter(pk=comp_alvo.id).exists())
+
+        bib.refresh_from_db()
+        uso_vinculada.refresh_from_db()
+        uso_avulsa.refresh_from_db()
+
+        self.assertEqual(bib.comportamentos, ["Cobertura"])
+        self.assertEqual(uso_vinculada.comportamentos, ["Cobertura"])
+        self.assertEqual(uso_vinculada.tempo, 25)
+        self.assertEqual(uso_vinculada.ordem, 1)
+        self.assertEqual(uso_avulsa.comportamentos, [])
+        self.assertEqual(uso_avulsa.tempo, 15)
+
+        resp_dashboard = self.client.get(
+            f"/api/treinos/comportamentos-treino/?macrociclo={self.macro.id}"
+        )
+        self.assertEqual(resp_dashboard.status_code, status.HTTP_200_OK)
+        nomes_dashboard = [
+            item["nome"] for item in resp_dashboard.json()["comportamentos"]
+        ]
+        self.assertNotIn("Pressão Coordenada", nomes_dashboard)
+        self.assertIn("Cobertura", nomes_dashboard)
+
+    def test_visualizador_recebe_403_ao_tentar_excluir_principio_tatico(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.usuarios.models import PerfilAcesso
+
+        viewer = get_user_model().objects.create_user(username="viewer-comp")
+        PerfilAcesso.objects.create(
+            usuario=viewer,
+            nome_completo="Visualizador Princípios",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+        comp = ComportamentoTatico.objects.create(nome="Compactação")
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Bloco Médio",
+            tipologia="Jogo Posicional",
+            tipo_ssp="Dirigido",
+            comportamentos=["Compactação"],
+        )
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = (
+            f"Bearer {AccessToken.for_user(viewer)}"
+        )
+        resp = self.client.delete(f"{self.url_comportamentos}{comp.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
+        self.assertTrue(ComportamentoTatico.objects.filter(pk=comp.id).exists())
+        bib.refresh_from_db()
+        self.assertEqual(bib.comportamentos, ["Compactação"])

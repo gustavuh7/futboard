@@ -151,8 +151,8 @@ class ComportamentoTaticoListCreateView(generics.ListCreateAPIView):
     serializer_class = ComportamentoTaticoSerializer
 
 
-class ComportamentoTaticoDetailView(generics.RetrieveUpdateAPIView):
-    """US11: consultar e editar comportamentos táticos."""
+class ComportamentoTaticoDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """US11: consultar, editar e excluir comportamentos táticos."""
 
     queryset = ComportamentoTatico.objects.all()
     serializer_class = ComportamentoTaticoSerializer
