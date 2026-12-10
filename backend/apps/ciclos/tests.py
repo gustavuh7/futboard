@@ -701,3 +701,176 @@ class MacrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
         self.assertTrue(Macrociclo.objects.filter(pk=macro.id).exists())
+
+
+class MesocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
+    """Testa a exclusão em cascata de mesociclo preservando macrociclo e biblioteca."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_mesociclos = "/api/ciclos/mesociclos/"
+
+    def test_editor_exclui_mesociclo_em_cascata_preservando_macrociclo_e_biblioteca(
+        self,
+    ):
+        from apps.treinos.models import AtividadeBiblioteca, AtividadeSessao
+
+        macro = Macrociclo.objects.create(
+            nome="Temporada Pai",
+            data_inicio="2026-01-01",
+            data_termino="2026-12-31",
+        )
+        meso_alvo = Mesociclo.objects.create(
+            macrociclo=macro,
+            nome="Meso Alvo",
+            data_inicio="2026-02-01",
+            data_termino="2026-03-31",
+        )
+        meso_preservado = Mesociclo.objects.create(
+            macrociclo=macro,
+            nome="Meso Preservado",
+            data_inicio="2026-04-01",
+            data_termino="2026-05-31",
+        )
+
+        micro_alvo = Microciclo.objects.create(
+            mesociclo=meso_alvo,
+            nome="Micro Alvo",
+            data_inicio="2026-02-01",
+            data_termino="2026-02-07",
+        )
+        micro_preservado = Microciclo.objects.create(
+            mesociclo=meso_preservado,
+            nome="Micro Preservado",
+            data_inicio="2026-04-01",
+            data_termino="2026-04-07",
+        )
+
+        sessao_alvo = Sessao.objects.create(
+            microciclo=micro_alvo,
+            nome="Sessão Alvo",
+            data="2026-02-02",
+        )
+        sessao_preservada = Sessao.objects.create(
+            microciclo=micro_preservado,
+            nome="Sessão Preservada",
+            data="2026-04-02",
+        )
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Rondo 4x2 Biblioteca",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            imagem_url="https://res.cloudinary.com/demo/image/upload/rondo.webp",
+            imagem_public_id="futboard/biblioteca/rondo",
+        )
+        atv_alvo_vinculada = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=20,
+        )
+        atv_alvo_avulsa = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=None,
+            codigo="AV1",
+            nome="Atividade Avulsa",
+            tipologia="Situação",
+            tipo_ssp="Dirigido",
+            ordem=2,
+            tempo=15,
+        )
+        atv_preservada = AtividadeSessao.objects.create(
+            sessao=sessao_preservada,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=30,
+        )
+
+        resp_del = self.client.delete(f"{self.url_mesociclos}{meso_alvo.id}/")
+        self.assertEqual(resp_del.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Toda a hierarquia do mesociclo alvo foi removida
+        self.assertFalse(Mesociclo.objects.filter(pk=meso_alvo.id).exists())
+        self.assertFalse(Microciclo.objects.filter(pk=micro_alvo.id).exists())
+        self.assertFalse(Sessao.objects.filter(pk=sessao_alvo.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_alvo_vinculada.id).exists())
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_alvo_avulsa.id).exists())
+
+        # Macrociclo pai, outro mesociclo e atividade da biblioteca permanecem intactos
+        self.assertTrue(Macrociclo.objects.filter(pk=macro.id).exists())
+        self.assertTrue(Mesociclo.objects.filter(pk=meso_preservado.id).exists())
+        self.assertTrue(Microciclo.objects.filter(pk=micro_preservado.id).exists())
+        self.assertTrue(Sessao.objects.filter(pk=sessao_preservada.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=atv_preservada.id).exists())
+        bib.refresh_from_db()
+        self.assertEqual(bib.nome, "Rondo 4x2 Biblioteca")
+        self.assertEqual(bib.imagem_public_id, "futboard/biblioteca/rondo")
+
+        # Dashboard reflete imediatamente a remoção dos dados do mesociclo excluído
+        resp_ind_meso = self.client.get(f"/api/treinos/indicadores/?mesociclo={meso_alvo.id}")
+        self.assertEqual(resp_ind_meso.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind_meso.json()["minutos_totais"], 0)
+        self.assertEqual(resp_ind_meso.json()["numero_sessoes"], 0)
+
+        resp_ind_macro = self.client.get(f"/api/treinos/indicadores/?macrociclo={macro.id}")
+        self.assertEqual(resp_ind_macro.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind_macro.json()["minutos_totais"], 30)
+        self.assertEqual(resp_ind_macro.json()["numero_sessoes"], 1)
+
+    def test_editor_exclui_mesociclo_vazio(self):
+        macro = Macrociclo.objects.create(
+            nome="Macro Pai",
+            data_inicio="2026-01-01",
+            data_termino="2026-12-31",
+        )
+        meso_vazio = Mesociclo.objects.create(
+            macrociclo=macro,
+            nome="Meso Vazio",
+            data_inicio="2026-05-01",
+            data_termino="2026-05-31",
+        )
+        resp = self.client.delete(f"{self.url_mesociclos}{meso_vazio.id}/")
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Mesociclo.objects.filter(pk=meso_vazio.id).exists())
+        self.assertTrue(Macrociclo.objects.filter(pk=macro.id).exists())
+
+    def test_visualizador_recebe_403_ao_tentar_excluir_mesociclo(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.usuarios.models import PerfilAcesso
+
+        viewer = get_user_model().objects.create_user(username="viewer-meso")
+        PerfilAcesso.objects.create(
+            usuario=viewer,
+            nome_completo="Visualizador Meso",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+        macro = Macrociclo.objects.create(
+            nome="Macro Protegido",
+            data_inicio="2026-06-01",
+            data_termino="2026-06-30",
+        )
+        meso = Mesociclo.objects.create(
+            macrociclo=macro,
+            nome="Meso Protegido",
+            data_inicio="2026-06-01",
+            data_termino="2026-06-15",
+        )
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {AccessToken.for_user(viewer)}"
+        resp = self.client.delete(f"{self.url_mesociclos}{meso.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
+        self.assertTrue(Mesociclo.objects.filter(pk=meso.id).exists())

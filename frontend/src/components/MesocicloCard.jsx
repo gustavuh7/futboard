@@ -49,7 +49,11 @@ function calcularProgresso(dataInicio, dataTermino) {
   return Math.min(100, Math.max(0, Math.round((decorrido / total) * 100)));
 }
 
-export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
+export default function MesocicloCard({
+  mesociclo,
+  onEditMesociclo,
+  onDeleteMesociclo,
+}) {
   const estiloStatus =
     STATUS_STYLES[mesociclo.status] || STATUS_STYLES.planejado;
   const emAndamento = mesociclo.status === "em_andamento";
@@ -57,14 +61,23 @@ export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
     ? calcularProgresso(mesociclo.dataInicio, mesociclo.dataTermino)
     : 0;
 
-  const Wrapper = onEditMesociclo ? "button" : "article";
-  const wrapperProps = onEditMesociclo
+  const interactiveProps = onEditMesociclo
     ? {
-        type: "button",
+        role: "button",
+        tabIndex: 0,
         onClick: () => onEditMesociclo(mesociclo),
+        onKeyDown: (e) => {
+          if (
+            e.target === e.currentTarget &&
+            (e.key === "Enter" || e.key === " ")
+          ) {
+            e.preventDefault();
+            onEditMesociclo(mesociclo);
+          }
+        },
         "aria-label": `Editar ${mesociclo.nome}`,
         className:
-          "fb-card block w-full border-[#E4DFD2] bg-[#FFFFFF] px-5 py-4 text-left transition hover:border-[#0E3A29]/40 hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#C6E96B]/50 sm:px-6",
+          "fb-card block w-full cursor-pointer border-[#E4DFD2] bg-[#FFFFFF] px-5 py-4 text-left transition hover:border-[#0E3A29]/40 hover:shadow-xs focus:outline-none focus:ring-2 focus:ring-[#C6E96B]/50 sm:px-6",
       }
     : {
         className:
@@ -72,7 +85,7 @@ export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
       };
 
   return (
-    <Wrapper {...wrapperProps}>
+    <article {...interactiveProps}>
       <div className="flex items-stretch gap-4">
         {/* Barra lateral de status */}
         <span
@@ -115,7 +128,37 @@ export default function MesocicloCard({ mesociclo, onEditMesociclo }) {
             </div>
           )}
         </div>
+
+        {onDeleteMesociclo && (
+          <div className="flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeleteMesociclo(mesociclo);
+              }}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E4DFD2] bg-white text-[#8A8D80] transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+              aria-label="Excluir mesociclo"
+              title="Excluir mesociclo"
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
-    </Wrapper>
+    </article>
   );
 }
