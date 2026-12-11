@@ -4539,3 +4539,148 @@ class ComportamentoTaticoExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
         self.assertTrue(ComportamentoTatico.objects.filter(pk=comp.id).exists())
         bib.refresh_from_db()
         self.assertEqual(bib.comportamentos, ["Compactação"])
+
+
+class SessaoExclusaoAPITests(UsuarioAprovadoMixin, APITestCase):
+    """Testa a exclusão de sessão e suas atividades preservando ciclos e biblioteca."""
+
+    def setUp(self):
+        super().setUp()
+        self.url_sessoes = "/api/treinos/sessoes/"
+        self.macro = Macrociclo.objects.create(
+            nome="2026",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 12, 31),
+        )
+        self.me1 = Mesociclo.objects.create(
+            macrociclo=self.macro,
+            nome="ME1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 30),
+        )
+        self.mc1 = Microciclo.objects.create(
+            mesociclo=self.me1,
+            nome="MC1",
+            data_inicio=date(2026, 9, 1),
+            data_termino=date(2026, 9, 7),
+        )
+
+    def test_editor_exclui_sessao_remove_atividades_e_preserva_ciclos_e_biblioteca(
+        self,
+    ):
+        sessao_alvo = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="Sessão Alvo",
+            data=date(2026, 9, 1),
+        )
+        sessao_preservada = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="Sessão Preservada",
+            data=date(2026, 9, 2),
+        )
+
+        bib = AtividadeBiblioteca.objects.create(
+            nome="Rondo 4x2 Biblioteca",
+            tipologia="Rondo",
+            tipo_ssp="Especial",
+            imagem_url="https://res.cloudinary.com/demo/image/upload/rondo.webp",
+            imagem_public_id="futboard/biblioteca/rondo",
+        )
+        atv_alvo_vinculada = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=20,
+        )
+        atv_alvo_avulsa = AtividadeSessao.objects.create(
+            sessao=sessao_alvo,
+            atividade_biblioteca=None,
+            codigo="AV1",
+            nome="Atividade Avulsa",
+            tipologia="Situação",
+            tipo_ssp="Dirigido",
+            ordem=2,
+            tempo=15,
+        )
+        atv_preservada = AtividadeSessao.objects.create(
+            sessao=sessao_preservada,
+            atividade_biblioteca=bib,
+            codigo=bib.codigo,
+            nome=bib.nome,
+            tipologia=bib.tipologia,
+            tipo_ssp=bib.tipo_ssp,
+            ordem=1,
+            tempo=30,
+        )
+
+        resp_del = self.client.delete(f"{self.url_sessoes}{sessao_alvo.id}/")
+        self.assertEqual(resp_del.status_code, status.HTTP_204_NO_CONTENT)
+
+        # Sessão alvo e suas atividades foram removidas
+        self.assertFalse(Sessao.objects.filter(pk=sessao_alvo.id).exists())
+        self.assertFalse(
+            AtividadeSessao.objects.filter(pk=atv_alvo_vinculada.id).exists()
+        )
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_alvo_avulsa.id).exists())
+
+        # Ciclos pais, outra sessão e atividade da biblioteca permanecem intactos
+        self.assertTrue(Macrociclo.objects.filter(pk=self.macro.id).exists())
+        self.assertTrue(Mesociclo.objects.filter(pk=self.me1.id).exists())
+        self.assertTrue(Microciclo.objects.filter(pk=self.mc1.id).exists())
+        self.assertTrue(Sessao.objects.filter(pk=sessao_preservada.id).exists())
+        self.assertTrue(AtividadeSessao.objects.filter(pk=atv_preservada.id).exists())
+        bib.refresh_from_db()
+        self.assertEqual(bib.nome, "Rondo 4x2 Biblioteca")
+        self.assertEqual(bib.imagem_public_id, "futboard/biblioteca/rondo")
+
+        # Dashboard reflete imediatamente a remoção da sessão
+        resp_ind = self.client.get(
+            f"/api/treinos/indicadores/?macrociclo={self.macro.id}"
+        )
+        self.assertEqual(resp_ind.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp_ind.json()["minutos_totais_liquidos"], 30)
+        self.assertEqual(resp_ind.json()["numero_sessoes"], 1)
+        self.assertEqual(resp_ind.json()["numero_execucoes"], 1)
+
+    def test_editor_exclui_sessao_vazia(self):
+        sessao_vazia = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="Sessão Vazia",
+            data=date(2026, 9, 3),
+        )
+        resp = self.client.delete(f"{self.url_sessoes}{sessao_vazia.id}/")
+        self.assertEqual(resp.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Sessao.objects.filter(pk=sessao_vazia.id).exists())
+        self.assertTrue(Microciclo.objects.filter(pk=self.mc1.id).exists())
+
+    def test_visualizador_recebe_403_ao_tentar_excluir_sessao(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        from apps.usuarios.models import PerfilAcesso
+
+        viewer = get_user_model().objects.create_user(username="viewer-sessao")
+        PerfilAcesso.objects.create(
+            usuario=viewer,
+            nome_completo="Visualizador Sessão",
+            situacao=PerfilAcesso.Situacao.APROVADA,
+            nivel_acesso=PerfilAcesso.NivelAcesso.VISUALIZADOR,
+        )
+        sessao = Sessao.objects.create(
+            microciclo=self.mc1,
+            nome="Sessão Protegida",
+            data=date(2026, 9, 4),
+        )
+
+        self.client.defaults["HTTP_AUTHORIZATION"] = (
+            f"Bearer {AccessToken.for_user(viewer)}"
+        )
+        resp = self.client.delete(f"{self.url_sessoes}{sessao.id}/")
+
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.json()["codigo"], "somente_visualizacao")
+        self.assertTrue(Sessao.objects.filter(pk=sessao.id).exists())

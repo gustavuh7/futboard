@@ -137,11 +137,17 @@ class SessaoListCreateView(generics.ListCreateAPIView):
     serializer_class = SessaoSerializer
 
 
-class SessaoDetailView(generics.RetrieveUpdateAPIView):
-    """Consulta e permite editar uma sessão existente."""
+class SessaoDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Consulta, edita e exclui em cascata uma sessão existente."""
 
     queryset = Sessao.objects.select_related("microciclo__mesociclo__macrociclo").all()
     serializer_class = SessaoSerializer
+
+    def perform_destroy(self, instance):
+        """Exclui atividades da sessão e a sessão, preservando ciclos e biblioteca."""
+        with transaction.atomic():
+            AtividadeSessao.objects.filter(sessao=instance).delete()
+            instance.delete()
 
 
 class ComportamentoTaticoListCreateView(generics.ListCreateAPIView):
