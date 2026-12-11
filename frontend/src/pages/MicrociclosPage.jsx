@@ -25,6 +25,9 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
     Boolean(contextoNavegacao?.abrirCadastro),
   );
   const [microEditando, setMicroEditando] = useState(null);
+  const [microExcluindo, setMicroExcluindo] = useState(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erroExclusao, setErroExclusao] = useState("");
   const [toastMsg, setToastMsg] = useState("");
 
   const dispararToast = (mensagem) => {
@@ -64,6 +67,18 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
 
     carregarDados();
   }, []);
+
+  useEffect(() => {
+    if (!microExcluindo) return undefined;
+    const aoPressionarTecla = (event) => {
+      if (event.key === "Escape" && !excluindo) {
+        setMicroExcluindo(null);
+        setErroExclusao("");
+      }
+    };
+    window.addEventListener("keydown", aoPressionarTecla);
+    return () => window.removeEventListener("keydown", aoPressionarTecla);
+  }, [microExcluindo, excluindo]);
 
   const mesoMap = useMemo(() => {
     const map = new Map();
@@ -190,6 +205,40 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
         erro.message ||
         "Não foi possível salvar o microciclo.";
       throw new Error(mensagem);
+    }
+  };
+
+  const abrirConfirmacaoExclusao = (microciclo) => {
+    setMicroExcluindo(microciclo);
+    setErroExclusao("");
+  };
+
+  const fecharConfirmacaoExclusao = () => {
+    if (excluindo) return;
+    setMicroExcluindo(null);
+    setErroExclusao("");
+  };
+
+  const confirmarExclusao = async () => {
+    if (!microExcluindo || excluindo) return;
+    try {
+      setExcluindo(true);
+      setErroExclusao("");
+      await api.delete(`/ciclos/microciclos/${microExcluindo.id}/`);
+      setMicrociclos((prev) =>
+        prev.filter((item) => item.id !== microExcluindo.id),
+      );
+      setMicroExcluindo(null);
+      dispararToast("Microciclo excluído com sucesso.");
+    } catch (erro) {
+      const mensagem =
+        erro.response?.data?.erro ||
+        erro.response?.data?.detail ||
+        erro.message ||
+        "Não foi possível excluir o microciclo.";
+      setErroExclusao(mensagem);
+    } finally {
+      setExcluindo(false);
     }
   };
 
@@ -333,6 +382,9 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
                   key={micro.id}
                   microciclo={micro}
                   onEditMicrociclo={podeEditar ? abrirModalEdicao : undefined}
+                  onDeleteMicrociclo={
+                    podeEditar ? abrirConfirmacaoExclusao : undefined
+                  }
                 />
               ))
             )}
@@ -380,6 +432,61 @@ export default function MicrociclosPage({ onSelectNav, contextoNavegacao }) {
         onClose={fecharModal}
         onSave={salvarMicrociclo}
       />
+
+      {/* Pop-up de Confirmação de Exclusão */}
+      {microExcluindo && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-excluir-microciclo-titulo"
+        >
+          <div
+            className="fixed inset-0 bg-[#10281E]/60 backdrop-blur-xs transition-opacity"
+            onClick={fecharConfirmacaoExclusao}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-[#E4DFD2] bg-[#FFFFFF] p-6 shadow-2xl">
+            <h2
+              id="modal-excluir-microciclo-titulo"
+              className="font-display text-lg font-bold tracking-tight text-[#10281E]"
+            >
+              Tem certeza que deseja excluir microciclo?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#5B5F53]">
+              Ao excluir um microciclo serão excluídas sessões e atividades
+              associadas a ele.
+            </p>
+
+            {erroExclusao && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+              >
+                {erroExclusao}
+              </div>
+            )}
+
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={fecharConfirmacaoExclusao}
+                disabled={excluindo}
+                className="rounded-full border border-[#E4DFD2] bg-white px-4 py-2 text-xs font-medium text-[#10281E] transition hover:bg-[#F5F2EA] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarExclusao}
+                disabled={excluindo}
+                className="rounded-full bg-red-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-70"
+              >
+                {excluindo ? "Excluindo..." : "Excluir"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
