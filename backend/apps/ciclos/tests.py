@@ -967,9 +967,7 @@ class MicrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
         # Toda a hierarquia do microciclo alvo foi removida
         self.assertFalse(Microciclo.objects.filter(pk=micro_alvo.id).exists())
         self.assertFalse(Sessao.objects.filter(pk=sessao_alvo.id).exists())
-        self.assertFalse(
-            AtividadeSessao.objects.filter(pk=atv_alvo_vinculada.id).exists()
-        )
+        self.assertFalse(AtividadeSessao.objects.filter(pk=atv_alvo_vinculada.id).exists())
         self.assertFalse(AtividadeSessao.objects.filter(pk=atv_alvo_avulsa.id).exists())
 
         # Mesociclo pai, macrociclo, outro microciclo e atividade da biblioteca permanecem intactos
@@ -983,16 +981,12 @@ class MicrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
         self.assertEqual(bib.imagem_public_id, "futboard/biblioteca/rondo")
 
         # Dashboard reflete imediatamente a remoção dos dados do microciclo excluído
-        resp_ind_micro = self.client.get(
-            f"/api/treinos/indicadores/?microciclo={micro_alvo.id}"
-        )
+        resp_ind_micro = self.client.get(f"/api/treinos/indicadores/?microciclo={micro_alvo.id}")
         self.assertEqual(resp_ind_micro.status_code, status.HTTP_200_OK)
         self.assertEqual(resp_ind_micro.json()["minutos_totais_liquidos"], 0)
         self.assertEqual(resp_ind_micro.json()["numero_sessoes"], 0)
 
-        resp_ind_macro = self.client.get(
-            f"/api/treinos/indicadores/?macrociclo={macro.id}"
-        )
+        resp_ind_macro = self.client.get(f"/api/treinos/indicadores/?macrociclo={macro.id}")
         self.assertEqual(resp_ind_macro.status_code, status.HTTP_200_OK)
         self.assertEqual(resp_ind_macro.json()["minutos_totais_liquidos"], 30)
         self.assertEqual(resp_ind_macro.json()["numero_sessoes"], 1)
@@ -1052,9 +1046,7 @@ class MicrocicloExclusaoAPITests(UsuarioAprovadoMixin, TestCase):
             data_termino="2026-06-07",
         )
 
-        self.client.defaults["HTTP_AUTHORIZATION"] = (
-            f"Bearer {AccessToken.for_user(viewer)}"
-        )
+        self.client.defaults["HTTP_AUTHORIZATION"] = f"Bearer {AccessToken.for_user(viewer)}"
         resp = self.client.delete(f"{self.url_microciclos}{micro.id}/")
 
         self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
